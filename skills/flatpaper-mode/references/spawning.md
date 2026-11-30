@@ -4,7 +4,7 @@ Follow this for every subagent spawn, an `Agent` call or a Codex seat. A skill n
 
 ## Model
 
-Before your first spawn, run `node <plugin>/scripts/resolve-models.mjs` once and use the role lines in its resolved table. The layers are bundled `models.json`, user `~/.claude/flatpaper-stack/models.md`, and repo `.agents/models.md`, with the most specific usable line winning. If any entry is unusable, the whole line falls through to the next layer, so panel sizes stay intact.
+The SessionStart hook puts the resolved model table in context. Use its role lines for every subagent spawn. If the table is missing because `models.md` sets `session hook: off` or the hook failed, run `node <plugin>/scripts/resolve-models.mjs`. Never read the models files directly. The layers are bundled `models.json`, user `~/.claude/flatpaper-stack/models.md`, and repo `.agents/models.md`, with the most specific usable line winning. If any entry is unusable, the whole line falls through to the next layer, so panel sizes stay intact.
 
 If the resolver cannot run, use `parent` for every role and say so.
 

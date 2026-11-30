@@ -17,9 +17,9 @@ const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const rules = [
   {
-    source: "PR2 resolve model layers before the first spawn",
+    source: "SessionStart supplies the resolved model table before spawning",
     file: "skills/flatpaper-mode/references/spawning.md",
-    phrase: "run `node <plugin>/scripts/resolve-models.mjs` once and use the role lines in its resolved table.",
+    phrase: "The SessionStart hook puts the resolved model table in context. Use its role lines for every subagent spawn.",
   },
   {
     source: "PR2 keep panels intact during fallback",

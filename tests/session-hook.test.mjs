@@ -1,13 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const context = readFileSync(join(root, "hooks/session-start-context.md"), "utf8");
+const compactContext = readFileSync(join(root, "hooks/session-compact-context.md"), "utf8");
+const heading = "Resolved flatpaper-stack models. Use these role lines for every subagent spawn; do not read models files directly:\n";
 
 function runHook(modelsFile, args = []) {
   const config = mkdtempSync(join(tmpdir(), "flatpaper-hook-"));
@@ -23,12 +25,14 @@ function runHook(modelsFile, args = []) {
 
 test("with no models file, the hook routes the session to flatpaper-mode", () => {
   const out = runHook();
-  assert.equal(out, context);
+  assert.ok(out.startsWith(context + heading));
+  assert.match(out.slice((context + heading).length), /^feature, refactoring: .+  \[(bundled|repo)\]\n/);
+  assert.match(out, /^trivial edits: claude\/haiku:medium  \[bundled\]$/m);
   assert.match(out, /flatpaper-stack:flatpaper-mode/);
 });
 
 test("session hook: on keeps routing", () => {
-  assert.equal(runHook("# budget: small (medium)\nsession hook: on\n"), context);
+  assert.ok(runHook("# budget: small (medium)\nsession hook: on\n").startsWith(context + heading));
 });
 
 test("session hook: off prints nothing", () => {
@@ -44,7 +48,7 @@ test("with HOME unset, the hook still routes", () => {
     env: { PATH: process.env.PATH, CLAUDE_PLUGIN_ROOT: root },
     encoding: "utf8",
   });
-  assert.equal(out, context);
+  assert.ok(out.startsWith(context + heading));
 });
 
 test("after a compaction, the hook also tells a flatpaper-mode session to re-invoke it and rebuild its task list", () => {
@@ -52,10 +56,15 @@ test("after a compaction, the hook also tells a flatpaper-mode session to re-inv
   assert.ok(out.startsWith(context));
   assert.match(out.slice(context.length), /flatpaper-stack:flatpaper-mode/);
   assert.match(out.slice(context.length), /TaskList/);
+  assert.equal(out, context + compactContext + runHook().slice(context.length));
+  assert.ok(out.startsWith(context + compactContext + heading));
+  assert.match(out, /^trivial edits: claude\/haiku:medium  \[bundled\]$/m);
 });
 
 test("only the compact source gets the re-invoke line", () => {
-  assert.equal(runHook(undefined, ["startup"]), context);
+  const out = runHook(undefined, ["startup"]);
+  assert.ok(out.startsWith(context + heading));
+  assert.ok(!out.includes(compactContext));
 });
 
 test("session hook: off silences the compact line too", () => {
@@ -70,5 +79,37 @@ test("hooks.json passes compact to the hook only on compaction", () => {
 });
 
 test("a role line that mentions off does not turn the hook off", () => {
-  assert.equal(runHook("judgment and prose: parent:medium # was session hook: off\n"), context);
+  assert.ok(runHook("judgment and prose: parent:medium # was session hook: off\n").startsWith(context + heading));
 });
+
+test("the hook appends the resolver's plain-text output unchanged, including skipped lines", (t) => {
+  const home = mkdtempSync(join(tmpdir(), "flatpaper-hook-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  mkdirSync(join(home, ".claude/flatpaper-stack"), { recursive: true });
+  writeFileSync(join(home, ".claude/flatpaper-stack/models.md"), "judgment and prose: parent:max\nhow explorer: codex/default:high\n");
+  const env = { PATH: process.env.PATH, CLAUDE_PLUGIN_ROOT: root, HOME: home };
+  const table = execFileSync(process.execPath, [join(root, "scripts/resolve-models.mjs")], { env, encoding: "utf8" });
+  assert.match(table, /^judgment and prose: parent:max  \[user\]$/m);
+  assert.match(table, /^skipped how explorer: codex\/default:high \[user\]/m);
+  for (const args of [[], ["compact"]]) {
+    const out = execFileSync(join(root, "hooks/session-start.sh"), args, { env, encoding: "utf8" });
+    assert.equal(out, context + (args.length ? compactContext : "") + heading + table);
+  }
+});
+
+for (const source of ["startup", "compact"]) for (const missing of ["resolver", "catalog"]) {
+  test(`with the ${missing} unavailable, ${source} still prints context and exits zero`, (t) => {
+    const plugin = mkdtempSync(join(tmpdir(), "flatpaper-hook-plugin-"));
+    t.after(() => rmSync(plugin, { recursive: true, force: true }));
+    cpSync(join(root, "hooks"), join(plugin, "hooks"), { recursive: true });
+    if (missing === "catalog") cpSync(join(root, "scripts"), join(plugin, "scripts"), { recursive: true });
+    const result = spawnSync(join(plugin, "hooks/session-start.sh"), [source], {
+      env: { PATH: process.env.PATH, CLAUDE_PLUGIN_ROOT: plugin, HOME: plugin },
+      encoding: "utf8",
+    });
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout, context + (source === "compact" ? compactContext : ""));
+    assert.equal(result.stderr, "");
+    assert.ok(!result.stdout.includes(heading));
+  });
+}
