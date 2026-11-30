@@ -31,15 +31,15 @@ A model the user names (`sonnet`, `opus`, `haiku`, `fable`, or a Codex model) wi
 
 ## Codex seats
 
-A `codex/*` value runs as a Codex seat through the codex-seats plugin. Load its `codex-seat` skill and follow it. The resolver drops `codex/*` lines when codex-seats is missing.
+A `codex/*` value runs as a Codex seat through the model-seats plugin. Load its `seat` skill and follow it. The resolver drops `codex/*` lines when model-seats is missing.
 
 - Pass `read-only` for every seat whose Claude spawn would use `subagent_type: Explore`.
 - When the Claude spawn would use `subagent_type: "flatpaper-stack:<name>"`, pass `--agent <plugin>/skills/flatpaper-mode/codex-agents/<name>.md`. Here `<plugin>` is flatpaper-stack's absolute plugin path.
 - Panel reviewers, judges, and workers whose skill sets its own agent type pass no `--agent`. These exceptions include `arena`, `interrogate`, `architect`, `swarm`, `reflect`, and `thermos`.
-- Start every Codex brief with `Read <path>/worker.md before anything else.`, just like an Agent kickoff. Here `<path>` is the absolute path to flatpaper-stack's `skills/flatpaper-mode` folder. The codex-seats runner adds no preamble.
+- Start every Codex brief with `Read <path>/worker.md before anything else.`, just like an Agent kickoff. Here `<path>` is the absolute path to flatpaper-stack's `skills/flatpaper-mode` folder. The model-seats runner adds no preamble.
 
 ## Effort
 
-**Always pass an effort.** For a Claude subagent, set the Agent `effort` (`low`, `medium`, `high`, `xhigh`, or `max`). For a Codex seat, pass the effort per the codex-seats plugin's `codex-seat` skill.
+**Always pass an effort.** For a Claude subagent, set the Agent `effort` (`low`, `medium`, `high`, `xhigh`, or `max`). For a Codex seat, pass the effort per the model-seats plugin's `seat` skill.
 
 Use the role line's effort, or the default's effort when the line has none. Never go below that. Raise it one step, up to `max`, when the user asks or the work is very hard (cross-cutting design, subtle concurrency, a bug that resisted earlier attempts), and say so. On a panel, raise every seat together, so no seat wins just by thinking longer. Change only the effort, and keep the model or agent the role names, so a diverse panel stays diverse. Verification is the exception and stays on the `swarm workers` role's model and effort.

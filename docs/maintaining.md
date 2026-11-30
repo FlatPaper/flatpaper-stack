@@ -4,7 +4,7 @@
 
 Bundled role defaults live in `models.json`. `node scripts/resolve-models.mjs` prints the effective table after user and repository overrides. On startup, resume, clear, and compaction, `hooks/session-start.sh` adds this table to the session context, unless `models.md` sets `session hook: off`.
 
-Codex models require the [codex-seats plugin](https://github.com/FlatPaper/codex-seats), which owns the runtime and its `codex-seat` skill. Keep flatpaper-stack's agent prompts in `skills/flatpaper-mode/codex-agents/` and its seat policy in `skills/flatpaper-mode/references/spawning.md`.
+Codex models require the [model-seats plugin](https://github.com/FlatPaper/model-seats), which owns the runtime and its `seat` skill. Keep flatpaper-stack's agent prompts in `skills/flatpaper-mode/codex-agents/` and its seat policy in `skills/flatpaper-mode/references/spawning.md`.
 
 In skill prose, name only the role as "the `<role>` role". To change a bundled default, edit `models.json`, then run `node scripts/stamp-models.mjs` to update the models.md template in `setup-flatpaper-stack`.
 

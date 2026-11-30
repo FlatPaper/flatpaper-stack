@@ -58,7 +58,7 @@ function entryProblems(ref, installed, providers) {
   const problems = [];
   if (ref.provider !== "parent" && providers && !providers.has(ref.provider)) problems.push(`provider ${ref.provider} is blocked by repo providers:`);
   if (ref.provider !== "codex") return problems;
-  for (const plugin of ["codex-seats", "codex"]) {
+  for (const plugin of ["model-seats", "codex"]) {
     if (![...installed.plugins].some((key) => key.startsWith(`${plugin}@`))) problems.push(`codex/${ref.model} needs the ${plugin} plugin`);
   }
   if (installed.codexModels && !["matched", "default"].includes(ref.model)) {

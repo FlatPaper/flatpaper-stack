@@ -12,10 +12,10 @@ Write `~/.claude/flatpaper-stack/models.md`, the user layer read by the resolver
 Each value is `<provider>/<model>:<effort>`, or `parent:<effort>`.
 
 - `claude/<alias>`: an Agent subagent with `model` set to the alias. The aliases are the ones the Agent tool's `model` parameter offers (today `sonnet`, `opus`, `haiku`, `fable`). Each alias runs the newest model in that family. The Agent tool does not take full model IDs, so the file stores the alias.
-- `codex/<model>`: a Codex seat through the codex-seats plugin, per `../flatpaper-mode/references/spawning.md`.
-- `codex/matched`: the Codex model at the parent's tier, as defined by the codex-seats plugin's `codex-seat` skill.
+- `codex/<model>`: a Codex seat through the model-seats plugin, per `../flatpaper-mode/references/spawning.md`.
+- `codex/matched`: the Codex model at the parent's tier, as defined by the model-seats plugin's `seat` skill.
 - `parent`: leave `model` unset, so the role runs on the parent chat model.
-- `<effort>` is the reasoning level: the Agent `effort` for `claude` and `parent`, the effort passed per the codex-seats plugin's `codex-seat` skill for `codex`. The ladder is `max` > `xhigh` > `high` > `medium` > `low`.
+- `<effort>` is the reasoning level: the Agent `effort` for `claude` and `parent`, the effort passed per the model-seats plugin's `seat` skill for `codex`. The ladder is `max` > `xhigh` > `high` > `medium` > `low`.
 
 ## Steps
 
@@ -24,8 +24,8 @@ Each value is `<provider>/<model>:<effort>`, or `parent:<effort>`.
 Check each provider. A provider that is missing gets one line in the step 3 summary and is skipped. Never ask for an API key, and never install anything.
 
 - **Claude.** The aliases the Agent tool's `model` parameter offers in this session. That is the dependable source.
-- **Codex.** Read the `plugins` object in `~/.claude/plugins/installed_plugins.json`. Codex is available only when both a `codex-seats@...` key and a `codex@...` key exist. Read codex-seats' `installPath` from its entry in the key's array. Read models from `~/.codex/models_cache.json`, using `models[].slug` and `supported_reasoning_levels[].effort`. Offer only efforts on the routing ladder above. If the cache is missing, offer only `codex/default` and `codex/matched` through the `codex-seat` skill. Without both plugins, offer only `parent` and `claude/*`. Say that codex-seats adds Codex models.
-- **Preset.** When Codex is available, read `<installPath>/models.md`. Offer its role lines over the bundled defaults as "use Codex where codex-seats recommends". Never embed preset values in this skill. If the preset is missing, report its path and keep the bundled defaults available.
+- **Codex.** Read the `plugins` object in `~/.claude/plugins/installed_plugins.json`. Codex is available only when both a `model-seats@...` key and a `codex@...` key exist. Read model-seats' `installPath` from its entry in the key's array. Read models from `~/.codex/models_cache.json`, using `models[].slug` and `supported_reasoning_levels[].effort`. Offer only efforts on the routing ladder above. If the cache is missing, offer only `codex/default` and `codex/matched` through the `seat` skill. Without both plugins, offer only `parent` and `claude/*`. Say that model-seats adds Codex models.
+- **Preset.** When Codex is available, read `<installPath>/models.md`. Offer its role lines over the bundled defaults as "use Codex where model-seats recommends". Never embed preset values in this skill. If the preset is missing, report its path and keep the bundled defaults available.
 
 Never write a value you have not confirmed is available. `parent` is always valid.
 
@@ -44,7 +44,7 @@ For `--repo`, run `node <plugin>/scripts/resolve-models.mjs` from your home dire
 - `medium — high reasoning`
 - `small — medium reasoning`
 
-**(b) Apply it.** Build the working table from the bundled defaults, or the effective user layer for `--repo`. Apply the preset only if accepted. The preset chooses models. The budget then sets the effort of every line, preset lines included. On a re-run, keep role models the user changed unless they accept the preset for those roles. `unlimited`, `large`, `medium`, and `small` set the effort of every value, panel entries included, to `max`, `xhigh`, `high`, or `medium`. The `hardest tasks` role goes one step higher, up to `max`. If a model does not support that effort, use its highest supported effort below the target. For example, `unlimited` turns `parent:xhigh` into `parent:max`. Cap a named Codex model at its supported effort from step 1. For `codex/default` and `codex/matched`, follow the `codex-seat` skill for supported efforts.
+**(b) Apply it.** Build the working table from the bundled defaults, or the effective user layer for `--repo`. Apply the preset only if accepted. The preset chooses models. The budget then sets the effort of every line, preset lines included. On a re-run, keep role models the user changed unless they accept the preset for those roles. `unlimited`, `large`, `medium`, and `small` set the effort of every value, panel entries included, to `max`, `xhigh`, `high`, or `medium`. The `hardest tasks` role goes one step higher, up to `max`. If a model does not support that effort, use its highest supported effort below the target. For example, `unlimited` turns `parent:xhigh` into `parent:max`. Cap a named Codex model at its supported effort from step 1. For `codex/default` and `codex/matched`, follow the `seat` skill for supported efforts.
 
 **(c) Show the roles and confirm.** Show every role with its value as a table. Mark any value whose provider or model was not detected as needing a choice. Also list each line step 2 dropped, and one line per skipped provider. Ask whether to accept as-is or change specific roles, offering the detected models plus `parent` as the options. Use AskUserQuestion, which takes at most four options per question, so offer the most likely models and let "Other" take the rest.
 

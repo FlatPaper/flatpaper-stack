@@ -20,7 +20,7 @@ Three ideas carry it:
 | Tool | Used for | Without it |
 |---|---|---|
 | [`gh`](https://cli.github.com), logged in | Reading PRs, issues, and history in `why`, `recall`, and PR work | Those steps say they couldn't check GitHub |
-| [codex-seats](https://github.com/FlatPaper/codex-seats) and the [Codex plugin](https://github.com/openai/codex-plugin-cc) | Codex models for roles, including cross-family reviews in `arena`, `interrogate`, `architect`, and `show-me-your-work` | Those seats fall back to Claude or are skipped, and the skill says so |
+| [model-seats](https://github.com/FlatPaper/model-seats) and the [Codex plugin](https://github.com/openai/codex-plugin-cc) | Codex models for roles, including cross-family reviews in `arena`, `interrogate`, `architect`, and `show-me-your-work` | Those seats fall back to Claude or are skipped, and the skill says so |
 | Node 22.18+ (or 23.6+), Bun 1.1.5+, or Deno 2.0+ | `statechart` and the formal-verification skills | Those skills can't run |
 | [`mise`](https://mise.jdx.dev) | `statechart` installs TLC and Java through it on first run, which needs the network | `statechart` can't run |
 | `ffmpeg` and a headless Chromium | `ketchup-video` | It gives the text catch-up only |
@@ -45,7 +45,7 @@ claude plugin install flatpaper-stack@flatpaper-stack --scope user
 
 Optional: run `/flatpaper-stack:setup-flatpaper-stack` once to pick a model for each role. Without it, skills use the defaults in [`models.json`](models.json).
 
-To add Codex models, install the [codex-seats plugin](https://github.com/FlatPaper/codex-seats) and its Codex companion. Flatpaper-stack ships no Codex runtime. The codex-seats `codex-seat` skill documents how to run seats and configure their sandbox and browser access.
+To add Codex models, install the [model-seats plugin](https://github.com/FlatPaper/model-seats) and its Codex companion. Flatpaper-stack ships no Codex runtime. The model-seats `seat` skill documents how to run seats and configure their sandbox and browser access.
 
 ## How to use it
 
@@ -67,7 +67,7 @@ Run `/flatpaper-stack:setup-flatpaper-stack --repo` to write only repo overrides
 
 Role choices use three layers, in order of increasing precedence: bundled `models.json`, user `~/.claude/flatpaper-stack/models.md`, and repository `.agents/models.md`. The repository root is the nearest ancestor of the current directory containing a `.git` file or directory. Missing files leave the lower layers in effect.
 
-For a repo override, add role lines to `.agents/models.md` with the same format as the user file, for example `how explorer: claude/sonnet:medium`. An empty value selects no entries. A repo can restrict providers with `providers: claude`. `parent` is always allowed. If any entry is unusable, the resolver skips the whole line and tries the next layer. Codex entries require both the `codex-seats` and `codex` plugins. Named Codex models and efforts are checked against the local Codex cache when it is readable.
+For a repo override, add role lines to `.agents/models.md` with the same format as the user file, for example `how explorer: claude/sonnet:medium`. An empty value selects no entries. A repo can restrict providers with `providers: claude`. `parent` is always allowed. If any entry is unusable, the resolver skips the whole line and tries the next layer. Codex entries require both the `model-seats` and `codex` plugins. Named Codex models and efforts are checked against the local Codex cache when it is readable.
 
 On startup, resume, clear, and compaction, `hooks/session-start.sh` adds the resolved model table to the session context. `session hook: off` turns the table off with the rest of the hook's output. Run `node scripts/resolve-models.mjs` to see the effective table and skipped lines. Run `node scripts/resolve-models.mjs --check` to validate configuration. The check reports provider restrictions only for repository lines. User lines blocked by repository providers still appear as skipped in the effective table. The check exits 0 in both cases. Valid configuration prints nothing. Problems print one JSON object with a `systemMessage` warning. The SessionStart hook runs this check on startup, resume, and clear, even with `session hook: off`. Its JSON warning does not enter the model context.
 

@@ -20,7 +20,7 @@ Start real work with `/flatpaper-stack:flatpaper-mode`. It picks a playbook and 
 
 For the best code, run the session on Opus at `high` effort: `claude --model opus --effort high`.
 
-Codex models require the [codex-seats plugin](https://github.com/FlatPaper/codex-seats) and its Codex companion. Follow its `codex-seat` skill to run a seat. Flatpaper-stack keeps role and agent policy in [spawning.md](../skills/flatpaper-mode/references/spawning.md).
+Codex models require the [model-seats plugin](https://github.com/FlatPaper/model-seats) and its Codex companion. Follow its `seat` skill to run a seat. Flatpaper-stack keeps role and agent policy in [spawning.md](../skills/flatpaper-mode/references/spawning.md).
 
 ## Session hook
 
