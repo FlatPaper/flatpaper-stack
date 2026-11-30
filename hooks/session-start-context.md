@@ -4,6 +4,7 @@ You have flatpaper-stack.
 Invoke the `flatpaper-stack:flatpaper-mode` skill and follow its instructions when a task meets any of these:
 
 - it touches more than one file, or changes a signature other files call
+- it changes stored data or an access check, even in one file
 - it involves a design or architecture choice
 - it is a bug whose cause is not yet known, or a performance issue
 
