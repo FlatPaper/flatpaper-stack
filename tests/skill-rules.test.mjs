@@ -49,7 +49,7 @@ const rules = [
   {
     source: "PR3b Codex seats load the owning plugin skill",
     file: "skills/flatpaper-mode/references/spawning.md",
-    phrase: "Load its `codex-seat` skill and follow it.",
+    phrase: "Load its `seat` skill and follow it.",
   },
   {
     source: "e58dd04 sync: bullet-only playbooks still copy one task per item",
@@ -292,9 +292,9 @@ const rules = [
     phrase: "Record the work split too: each open piece of work with its role, model, and effort",
   },
   {
-    source: "PR3b missing codex-seats drops Codex lines",
+    source: "PR3b missing model-seats drops Codex lines",
     file: "skills/flatpaper-mode/references/spawning.md",
-    phrase: "The resolver drops `codex/*` lines when codex-seats is missing.",
+    phrase: "The resolver drops `codex/*` lines when model-seats is missing.",
   },
   {
     source: "PR3b Codex briefs carry the worker preamble",
@@ -331,18 +331,18 @@ const rules = [
 test("setup offers Codex only with both installed plugins and reads the local model cache", () => {
   const setup = readFileSync(join(repo, "skills/setup-flatpaper-stack/SKILL.md"), "utf8");
   assert.ok(setup.includes("`plugins` object in `~/.claude/plugins/installed_plugins.json`"));
-  assert.ok(setup.includes("only when both a `codex-seats@...` key and a `codex@...` key exist"));
+  assert.ok(setup.includes("only when both a `model-seats@...` key and a `codex@...` key exist"));
   assert.ok(setup.includes("`models[].slug` and `supported_reasoning_levels[].effort`"));
   assert.ok(setup.includes("Without both plugins, offer only `parent` and `claude/*`"));
   assert.ok(!setup.includes("claude plugin list"));
   assert.ok(!setup.includes("VALID_REASONING_EFFORTS"));
 });
 
-test("setup offers the installed codex-seats preset over bundled defaults", () => {
+test("setup offers the installed model-seats preset over bundled defaults", () => {
   const setup = readFileSync(join(repo, "skills/setup-flatpaper-stack/SKILL.md"), "utf8");
-  assert.ok(setup.includes("codex-seats' `installPath`"));
+  assert.ok(setup.includes("model-seats' `installPath`"));
   assert.ok(setup.includes("read `<installPath>/models.md`"));
-  assert.ok(setup.includes('"use Codex where codex-seats recommends"'));
+  assert.ok(setup.includes('"use Codex where model-seats recommends"'));
   assert.ok(setup.includes("If the preset is missing, report its path"));
   assert.ok(setup.includes("The budget then sets the effort of every line, preset lines included."));
 });
@@ -395,9 +395,9 @@ test("every flatpaper agent outside the custom-skill exceptions has a Codex prom
 });
 
 test("skills delegate Codex execution without naming a bundled runner path", () => {
-  const runner = "codex" + "-run.sh";
+  const runner = "seat-run.mjs";
   for (const file of readdirSync(join(repo, "skills"), { recursive: true }).filter((file) => file.endsWith(".md"))) {
-    assert.ok(!readFileSync(join(repo, "skills", file), "utf8").includes(runner), `${file} delegates to the codex-seat skill`);
+    assert.ok(!readFileSync(join(repo, "skills", file), "utf8").includes(runner), `${file} delegates to the seat skill`);
   }
 });
 

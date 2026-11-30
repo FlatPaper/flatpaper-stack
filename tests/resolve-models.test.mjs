@@ -10,7 +10,7 @@ import { parseLayer, readInstalled, resolve, check } from "../scripts/resolve-mo
 
 const script = fileURLToPath(new URL("../scripts/resolve-models.mjs", import.meta.url));
 const catalog = parseCatalog(readFileSync(new URL("../models.json", import.meta.url), "utf8"));
-const installed = { plugins: new Set(["codex-seats@local", "codex@official"]), codexModels: new Map([["known", new Set(["medium", "high"])]]) };
+const installed = { plugins: new Set(["model-seats@local", "codex@official"]), codexModels: new Map([["known", new Set(["medium", "high"])]]) };
 const absent = { plugins: new Set(), codexModels: null };
 const layer = (text, source = "user") => parseLayer(text, source, `${source}/models.md`).layer;
 const bundled = {
@@ -52,7 +52,7 @@ test("one unusable entry skips a whole panel and records its source and reason",
   assert.equal(result.line.refs.length, 2);
   assert.equal(result.skipped.length, 1);
   assert.equal(result.skipped[0].line, repo.lines.get("arena runners"));
-  assert.match(result.skipped[0].reason, /codex-seats/);
+  assert.match(result.skipped[0].reason, /model-seats/);
 });
 
 test("repo providers restrict all layers but always allow parent", () => {
@@ -87,7 +87,7 @@ for (const [text, expected] of [
   ["not a role line", /key and colon/],
   ["how explorer: nonsense", /not provider/],
   ["how explorer: parent:extreme", /effort/],
-  ["how explorer: codex/default:medium", /codex-seats/],
+  ["how explorer: codex/default:medium", /model-seats/],
   ["providers: claude", /only in the repo/],
   ["how explorer: parent:medium,", /not provider/],
 ]) {
@@ -99,7 +99,7 @@ for (const [text, expected] of [
 }
 
 test("both Codex plugins are required independently", () => {
-  for (const [key, missing] of [["codex@official", "codex-seats"], ["codex-seats@local", "codex plugin"]]) {
+  for (const [key, missing] of [["codex@official", "model-seats"], ["model-seats@local", "codex plugin"]]) {
     const problems = check(catalog, [layer("how explorer: codex/default:medium")], { plugins: new Set([key]), codexModels: null });
     assert.equal(problems.length, 1);
     assert.ok(problems[0].message.includes(missing));
@@ -135,14 +135,14 @@ test("no usable layer returns null and records each skipped line", () => {
 
 test("readInstalled reads plugin keys and supported efforts", (t) => {
   const f = fixture(t);
-  f.put(join(f.home, ".claude/plugins/installed_plugins.json"), JSON.stringify({ plugins: { "codex-seats@local": [], "codex@official": [] } }));
+  f.put(join(f.home, ".claude/plugins/installed_plugins.json"), JSON.stringify({ plugins: { "model-seats@local": [], "codex@official": [] } }));
   f.put(join(f.home, ".codex/models_cache.json"), JSON.stringify({ models: [{ slug: "known", supported_reasoning_levels: [{ effort: "medium" }, { effort: "high" }] }] }));
   assert.deepEqual(readInstalled(f.home), installed);
 });
 
 test("missing, unreadable, invalid and malformed caches silently skip model checks", (t) => {
   const f = fixture(t);
-  f.put(join(f.home, ".claude/plugins/installed_plugins.json"), JSON.stringify({ plugins: { "codex-seats@local": [], "codex@official": [] } }));
+  f.put(join(f.home, ".claude/plugins/installed_plugins.json"), JSON.stringify({ plugins: { "model-seats@local": [], "codex@official": [] } }));
   const path = join(f.home, ".codex/models_cache.json");
   for (const contents of [null, "bad json", "{}", '{"models":null}']) {
     if (contents !== null) f.put(path, contents);
@@ -185,7 +185,7 @@ test("CLI uses nearest git ancestor and shows whole-line skips", (t) => {
   f.put(join(f.repo, "nested/.agents/models.md"), "how explorer: codex/default:high");
   const out = f.cli([]);
   assert.match(out, /^how explorer: claude\/sonnet:medium  \[bundled\]$/m);
-  assert.match(out, /skipped how explorer: codex\/default:high \[repo\].*codex-seats/);
+  assert.match(out, /skipped how explorer: codex\/default:high \[repo\].*model-seats/);
   assert.doesNotMatch(out, /^how explorer: claude\/opus/m);
 });
 
