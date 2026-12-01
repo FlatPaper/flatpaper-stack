@@ -319,12 +319,17 @@ const rules = [
   {
     source: "#38 a Codex arena judge runs read-only",
     file: "skills/arena/SKILL.md",
-    phrase: "A `codex` judge is a Codex seat run with `read-only`",
+    phrase: "a `codex` judge is a Codex seat run with `read-only`",
   },
   {
     source: "#38 a delegated step's arena grafts are folded by a fresh delegate",
     file: "skills/arena/SKILL.md",
     phrase: "a fresh delegate on that step's role folds the grafts into the base's worktree",
+  },
+  {
+    source: "arena falls back to a labelled same-family judge instead of skipping",
+    file: "skills/arena/SKILL.md",
+    phrase: "report it as a same-family judge",
   },
 ];
 

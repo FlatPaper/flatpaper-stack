@@ -25,7 +25,7 @@ If a candidate produces no output, proceed with N-1 and note the dropout.
 
 ## Phase C: Cross-judge
 
-After all Phase B candidates complete, spawn one judge subagent. The judge is never from the parent's family. Take the first available entry from another family in the `arena cross-judge pool` role, from the resolved table per spawning.md. A `parent` entry never judges. A `codex` judge is a Codex seat run with `read-only`, told to read and score only. If no entry from another family is available, skip the judge, pick the base alone in Phase D, and say so. The judge sees the rubric and the candidates by path label, scores each criterion, and recommends a base with rationale. It runs in parallel with your reading in Phase D. Don't spawn it while candidates are still writing.
+After all Phase B candidates complete, spawn one judge subagent from the `arena cross-judge pool` role, from the resolved table per spawning.md, in list order. Take the first available entry from a family other than the parent's. If there is none, take the first available entry whose model differs from the parent and from every runner, and report it as a same-family judge. A `parent` entry never judges. A `claude` judge is a `general-purpose` Agent subagent, and a `codex` judge is a Codex seat run with `read-only`. Tell the judge to read and score only. If no entry qualifies, skip the judge, pick the base alone in Phase D, and say so. The judge sees the rubric and the candidates by path label, scores each criterion, and recommends a base with rationale. It runs in parallel with your reading in Phase D. Don't spawn it while candidates are still writing.
 
 ## Phase D: Pick a base
 
@@ -45,4 +45,4 @@ Verify the synthesized artifact like any other output, per the **prove-it-works*
 
 ## Outputs
 
-One synthesized artifact, with a short synthesis note alongside naming the base and why, the cross-judge's verdict or that Phase C skipped the judge, each graft with its source candidate, what was rejected and why, any convergence or dropouts, and the verification result.
+One synthesized artifact, with a short synthesis note alongside naming the base and why, the cross-judge's verdict (labelled same-family when it was) or that Phase C skipped the judge, each graft with its source candidate, what was rejected and why, any convergence or dropouts, and the verification result.
