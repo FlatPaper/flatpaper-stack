@@ -327,9 +327,9 @@ const rules = [
     phrase: "a fresh delegate on that step's role folds the grafts into the base's worktree",
   },
   {
-    source: "arena falls back to a labelled same-family judge instead of skipping",
+    source: "#78 arena falls back to a labelled same-family judge instead of skipping",
     file: "skills/arena/SKILL.md",
-    phrase: "report it as a same-family judge",
+    phrase: "take the first available entry whose model differs from the parent and from every runner, and report it as a same-family judge",
   },
 ];
 
