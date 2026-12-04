@@ -20,6 +20,21 @@ it("does not report a fresh head with empty rollup and suites READY", () => {
 });
 
 describe("--head", () => {
+  it("keeps rejecting a previously seen head after the pushed head appears", () => {
+    const previous = "a".repeat(40);
+    const pushed = "b".repeat(40);
+    const later = "c".repeat(40);
+    const result = runPort({
+      heads: [previous, pushed, previous, previous, previous, later, later],
+      fast: "reported",
+      commits: [previous, pushed, later].map(oid => ({ oid, state: "SUCCESS" })),
+    }, ["--head", pushed, "--max-query-errors", "5"]);
+    expect(result.status).toBe(0);
+    const retry = { kind: "RETRY", failure: { kind: "snapshot-changed", retryable: true } };
+    const verdicts = result.stdout.trim().split("\n").map(line => JSON.parse(line));
+    expect(verdicts).toMatchObject([retry, retry, retry, retry, { kind: "READY" }]);
+  });
+
   it("matches uppercase short SHAs against the reported head", () => {
     const headRefOid = "abcdef1234567890abcdef1234567890abcdef12";
     const result = runPort({ facts: { headRefOid } }, [

@@ -561,13 +561,18 @@ export async function runSimple(args: {
   const stamp = verdictFactory(args.dependencies.clock, args.mode);
   const confirmNoChecks = noChecksConfirmer(args.dependencies.clock);
   let expectedHead = args.options.expectedHead;
+  const rejectedHeads = new Set<T.PullRequestFacts["headRefOid"]>();
   const observeHead = (head: T.PullRequestFacts["headRefOid"]): void => {
-    if (expectedHead === undefined) return;
-    if (!head?.startsWith(expectedHead))
+    if (expectedHead !== undefined && !head?.startsWith(expectedHead))
+      rejectedHeads.add(head);
+    if (rejectedHeads.has(head))
       throw new WatcherQueryError({
         kind: "snapshot-changed",
         retryable: true,
-        detail: `GitHub reports head ${head}, not the expected head ${expectedHead}`,
+        detail:
+          expectedHead === undefined
+            ? `GitHub reports previously rejected head ${head}`
+            : `GitHub reports head ${head}, not the expected head ${expectedHead}`,
       });
     expectedHead = undefined;
   };

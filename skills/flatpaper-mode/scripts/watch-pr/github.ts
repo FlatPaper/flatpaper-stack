@@ -746,25 +746,22 @@ export function parseSuiteRead(
       )
         continue;
       const app = isRecord(suite.app) ? suite.app : {};
+      const runs = suite.latest_check_runs_count;
+      const unfinishedActions = status !== "completed" && app.slug === "github-actions";
       const idleApp =
         status === "queued" &&
-        suite.latest_check_runs_count === 0 &&
+        runs === 0 &&
         typeof app.slug === "string" &&
         app.slug !== "github-actions";
       if (idleApp) continue;
-      const unseen =
-        suite.latest_check_runs_count === 0 &&
-        (conclusion === "action_required" ||
-          (status !== "completed" && app.slug === "github-actions"));
+      const unseen = runs === 0 && (conclusion === "action_required" || unfinishedActions);
       if (checksRead === "reported" && !unseen) {
-        const id = positiveInteger(suite.id);
-        if (
-          id !== null &&
-          app.slug === "github-actions" &&
-          status !== "completed" &&
-          positiveInteger(suite.latest_check_runs_count) !== null
-        )
-          runningActionsSuites.push({ id, status });
+        if (unfinishedActions) {
+          if (positiveInteger(runs) === null)
+            missing("check suite.latest_check_runs_count", runs);
+          const id = positiveInteger(suite.id);
+          if (id !== null) runningActionsSuites.push({ id, status });
+        }
         continue;
       }
       const details = {

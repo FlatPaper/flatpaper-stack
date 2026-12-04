@@ -169,6 +169,13 @@ describe("an Actions workflow between jobs", () => {
     });
   });
 
+  it("uses the completion time for an uppercase COMPLETED check run", () => {
+    const ci = status(fixture({
+      9333: runPages({ status: "COMPLETED", completed_at: ago(5) }),
+    }));
+    expect(ci).toMatchObject({ kind: "ci-pending", pending: [pendingSuite] });
+  });
+
   it("lets the head settle when the suite has no recent activity", () => {
     const scenario = fixture({
       9333: runPages(done(121)),
@@ -193,6 +200,13 @@ describe("an Actions workflow between jobs", () => {
 
   it("leaves a workflow whose only job is already in progress to the reported checks", () => {
     expect(status(fixture({ 9333: runPages(started("in_progress", 1)) }))).toMatchObject({
+      kind: "ci-clean",
+      pending: [],
+    });
+  });
+
+  it("leaves an uppercase IN_PROGRESS check run to the reported checks", () => {
+    expect(status(fixture({ 9333: runPages(started("IN_PROGRESS", 1)) }))).toMatchObject({
       kind: "ci-clean",
       pending: [],
     });
@@ -258,5 +272,37 @@ describe("an Actions workflow between jobs", () => {
         },
       });
     }
+  });
+
+  it("fails closed if an unfinished Actions suite has an invalid run count", () => {
+    for (const count of [undefined, null, "0", -1, 0.5]) {
+      const result = runPort({
+        ...fixture({}),
+        suites: [activeSuite(9333, { latest_check_runs_count: count })],
+      }, ["--status-only"]);
+      expect(result.status).toBe(7);
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        kind: "BLOCKER",
+        blocker: {
+          kind: "status-query",
+          failure: {
+            kind: "missing-key",
+            retryable: true,
+            detail: expect.stringContaining("check suite.latest_check_runs_count"),
+          },
+        },
+      });
+    }
+  });
+
+  it("keeps an unfinished Actions suite with zero runs pending beside reported checks", () => {
+    const ci = status({
+      ...fixture({}),
+      suites: [activeSuite(9333, { latest_check_runs_count: 0 })],
+    });
+    expect(ci).toMatchObject({
+      kind: "ci-pending",
+      pending: [{ kind: "pending", reportedState: "IN_PROGRESS" }],
+    });
   });
 });
