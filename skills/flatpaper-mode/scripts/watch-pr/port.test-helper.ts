@@ -7,7 +7,7 @@ export function runPort(scenario: Record<string, unknown> = {}, args: string[] =
   const directory = mkdtempSync(join(tmpdir(), "watch-pr-no-ci-"));
   try {
     writeFileSync(join(directory, "fixture.json"), JSON.stringify(scenario));
-    writeFileSync(join(directory, "gh"), `#!${process.execPath}
+    writeFileSync(join(directory, "gh"), String.raw`#!${process.execPath}
 const s = await Bun.file(import.meta.dir + '/fixture.json').json();
 const args = process.argv.slice(2);
 const fail = (message) => { console.error(message); process.exit(1); };
@@ -22,6 +22,18 @@ if (args[0] === 'pr' && args[1] === 'view') {
   if (s.rollup === 'error') fail('HTTP 502');
   const commit = { oid: 'head', statusCheckRollup: s.rollup === 'contexts' ? { contexts: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } : null };
   value = { data: { repository: { pullRequest: { commits: { nodes: s.rollup === 'missing-head' ? [] : [{ commit }] } } } } };
+} else if (args.some(a => a.includes('/check-runs?'))) {
+  const match = args.find(a => a.includes('/check-runs?')).match(/\/check-suites\/(\d+)\/check-runs\?filter=latest&per_page=100$/);
+  if (!match || !args.includes('--paginate') || !args.includes('--slurp')) fail('wrong check run request');
+  value = s.checkRuns?.[match[1]];
+  if (value === null) fail('HTTP 502: Bad Gateway');
+  if (value === undefined) fail('unexpected check run request');
+} else if (args.some(a => a.includes('/actions/runs?'))) {
+  const head = s.facts?.headRefOid ?? 'head';
+  if (!args.some(a => a.endsWith('/actions/runs?head_sha=' + head + '&per_page=100'))) fail('wrong workflow run head');
+  if (!args.includes('--paginate') || !args.includes('--slurp')) fail('pagination required');
+  if (s.workflowRuns === undefined) fail('unexpected workflow run request');
+  value = s.workflowRuns;
 } else if (args.some(a => a.includes('/check-suites'))) {
   if (s.suites === 'error') fail('HTTP 403');
   if (!args.some(a => a.includes('/commits/' + (s.facts?.headRefOid ?? 'head') + '/check-suites?'))) fail('wrong suite head');
@@ -38,7 +50,7 @@ console.log(JSON.stringify(value));
 import { GhGitHubReader } from ${JSON.stringify(import.meta.dir + "/github.ts")};
 let now = 0;
 process.exitCode = await main(process.argv.slice(2), {
-  reader: new GhGitHubReader(),
+  reader: new GhGitHubReader(${typeof scenario.now === "number" ? `() => ${scenario.now}` : ""}),
   clock: { now: () => now, observedAt: () => new Date(now * 1000).toISOString(), sleep: async seconds => { now += seconds; if (now > 3600) throw new Error('polling did not terminate'); } },
   stdout: value => process.stdout.write(value), stderr: value => process.stderr.write(value),
 });`;
