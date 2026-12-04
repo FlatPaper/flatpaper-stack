@@ -92,6 +92,7 @@ The default answer is `/flatpaper-stack:flatpaper-mode`, which runs most of the 
 | Turn what a finished task taught into skill edits | [`/flatpaper-stack:reflect`](../reflect/SKILL.md) |
 | Stop agents from repeating the same mistakes in this repo | [`/flatpaper-stack:correct`](../correct/SKILL.md) |
 | Pick a model for each role and a reasoning budget | [`/flatpaper-stack:setup-flatpaper-stack`](../setup-flatpaper-stack/SKILL.md) |
+| Audit agent-facing prose, replace enforceable rules with code and checks, and prune the rest by blinded ablation | [`/flatpaper-stack:no-prose`](../no-prose/SKILL.md) |
 | Find their way around flatpaper-stack | `/flatpaper-stack:flatpaper-help` |
 
 If a skill directory next to this one is missing from the table, read its frontmatter and route by its description. The `principle-*` directories are covered under principles below.

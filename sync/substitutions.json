@@ -144,6 +144,12 @@
       "rationale": "project and personal skills live under .claude/skills/ on Claude Code"
     },
     {
+      "pattern": ".cursor/rules/",
+      "files": "^skills/no-prose/SKILL\\.md$",
+      "replacement": ".claude/rules/",
+      "rationale": "project rules live under .claude/rules/ on Claude Code"
+    },
+    {
       "pattern": "with the pstack [",
       "files": "^skills/create-formal-verification-skill/SKILL\\.md$",
       "replacement": "with the flatpaper-stack [",
