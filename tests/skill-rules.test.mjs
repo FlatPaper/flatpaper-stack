@@ -32,6 +32,11 @@ const rules = [
     phrase: "Edits that are ready at the same time and touch the same files go to one delegate in one brief.",
   },
   {
+    source: "judgment questions get a second seat after the explorer",
+    file: "skills/flatpaper-mode/SKILL.md",
+    phrase: "When the question needs judgment, such as why the code works this way, which design fits, or a verdict on each item, a second read-only seat on the `how explainer` role answers it from the explorer's findings.",
+  },
+  {
     source: "review tiers review every diff at its highest risk tier",
     file: "skills/flatpaper-mode/SKILL.md",
     phrase: "Every independent PR review, including a review of commits added after an earlier verdict, goes to the highest tier anything in the diff under review qualifies for.",
