@@ -65,6 +65,11 @@ function stackPrList(value: string): T.NonEmpty<T.PrNumber> {
   if (parsed === null) throw new InvalidArgumentError("cannot be empty");
   return parsed;
 }
+function commitSha(value: string): string {
+  if (!/^[0-9a-f]{7,40}$/i.test(value))
+    throw new InvalidArgumentError("must be a commit SHA of 7 to 40 hex digits");
+  return value.toLowerCase();
+}
 interface RawOptions {
   readonly owner?: string;
   readonly repo?: string;
@@ -78,6 +83,7 @@ interface RawOptions {
   readonly maxQueryErrors: number;
   readonly statusOnly: boolean;
   readonly allowDraft: boolean;
+  readonly head?: string;
   readonly pretty: boolean;
 }
 export function parseArgs(
@@ -134,11 +140,20 @@ export function parseArgs(
     )
     .option("--status-only", "print one status table and exit 0; no checks can still be unconfirmed", false)
     .option("--allow-draft", "do not treat a draft as a merge gate", false)
+    .option(
+      "--head <sha>",
+      "wait until GitHub reports the commit just pushed to the PR's branch",
+      commitSha
+    )
     .option("--pretty", "render human text instead of JSON", false);
   program.parse(argv, { from: "user" });
   const raw = program.opts<RawOptions>();
   if (raw.stackPrs !== undefined && !raw.queuedStack)
     program.error("error: --stack-prs requires --queued-stack");
+  if (raw.head !== undefined && (raw.stack || raw.queuedStack))
+    program.error(
+      "error: --head watches one PR, so it cannot be used with --stack or --queued-stack"
+    );
   return {
     owner: raw.owner ?? null,
     repo: raw.repo ?? null,
@@ -153,6 +168,7 @@ export function parseArgs(
       timeout: raw.timeout,
       maxQueryErrors: raw.maxQueryErrors,
       allowDraft: raw.allowDraft,
+      ...(raw.head === undefined ? {} : { expectedHead: raw.head }),
     },
   };
 }

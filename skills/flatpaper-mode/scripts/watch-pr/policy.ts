@@ -216,12 +216,14 @@ export async function readSnapshot(args: {
   readonly pendingHistory: "include" | "omit";
   readonly confirmNoChecks?: NoChecksConfirmer;
   readonly allowDraft: boolean;
+  readonly observeHead?: (head: T.PullRequestFacts["headRefOid"]) => void;
 }): Promise<T.PrSnapshot> {
   const facts = await args.reader.pullRequest(args.context);
   if (facts.state === "MERGED" || facts.mergedAt !== null)
     return { kind: "merged", context: args.context, facts };
   if (facts.state === "CLOSED")
     return { kind: "closed", context: args.context, facts };
+  args.observeHead?.(facts.headRefOid);
   const threads = await resolveReviewThreads(args.reader, args.context);
   const read = await resolveChecks(args.reader, args.context);
   const checks = await withUnsettledSuites(args.reader, facts, read);
@@ -558,6 +560,17 @@ export async function runSimple(args: {
 }): Promise<T.TerminalVerdict> {
   const stamp = verdictFactory(args.dependencies.clock, args.mode);
   const confirmNoChecks = noChecksConfirmer(args.dependencies.clock);
+  let expectedHead = args.options.expectedHead;
+  const observeHead = (head: T.PullRequestFacts["headRefOid"]): void => {
+    if (expectedHead === undefined) return;
+    if (!head?.startsWith(expectedHead))
+      throw new WatcherQueryError({
+        kind: "snapshot-changed",
+        retryable: true,
+        detail: `GitHub reports head ${head}, not the expected head ${expectedHead}`,
+      });
+    expectedHead = undefined;
+  };
   const step = async (): Promise<StepResult<T.TerminalVerdict>> => {
     const rows: T.PrSnapshot[] = [];
     for (const context of args.contexts)
@@ -568,6 +581,7 @@ export async function runSimple(args: {
           pendingHistory: "include",
           confirmNoChecks,
           allowDraft: args.options.allowDraft,
+          observeHead,
         })
       );
     const complete = nonEmpty(rows);

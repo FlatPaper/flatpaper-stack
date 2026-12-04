@@ -1,4 +1,4 @@
-import { expect, it } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { runPort } from "./port.test-helper.ts";
 
 it("names absent checks in pretty status and READY output", () => {
@@ -17,4 +17,34 @@ it("does not report a fresh head with empty rollup and suites READY", () => {
     expect(result.stdout).not.toContain('"kind":"READY"');
     expect(JSON.parse(result.stdout.trim().split("\n").at(-1)!)).toMatchObject({ kind: "TIMEOUT", reason: { kind: "checks-unreported" } });
   }
+});
+
+describe("--head", () => {
+  it("matches uppercase short SHAs against the reported head", () => {
+    const headRefOid = "abcdef1234567890abcdef1234567890abcdef12";
+    const result = runPort({ facts: { headRefOid } }, [
+      "--head", "ABCDEF1", "--status-only",
+    ]);
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      kind: "STATUS",
+      rows: [{ facts: { headRefOid } }],
+    });
+  });
+
+  it("rejects invalid commit SHAs as usage errors", () => {
+    for (const value of ["", "abc12", "HEAD", "abcdefg", "a".repeat(41)]) {
+      const result = runPort({}, ["--head", value]);
+      expect(result.status).toBe(64);
+      expect(result.stderr).toContain("commit SHA");
+    }
+  });
+
+  it("rejects --head with either stack mode", () => {
+    for (const mode of ["--stack", "--queued-stack"]) {
+      const result = runPort({}, ["--head", "abcdef1", mode]);
+      expect(result.status).toBe(64);
+      expect(result.stderr).toContain("--head watches one PR");
+    }
+  });
 });
