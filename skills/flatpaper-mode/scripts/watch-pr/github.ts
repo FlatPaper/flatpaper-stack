@@ -456,6 +456,8 @@ function graphqlArgs(
 }
 
 export class GhGitHubReader implements T.GitHubReader {
+  constructor(private readonly now: () => number = Date.now) {}
+
   async originRepo(): Promise<T.Repository | null> {
     const result = await run(["git", "remote", "get-url", "origin"]);
     return result.code === 0 ? parseRemote(result.stdout) : null;
@@ -618,26 +620,111 @@ export class GhGitHubReader implements T.GitHubReader {
     head: string,
     checksRead: T.CheckRead["kind"]
   ): Promise<readonly T.Check[]> {
-    return unsettledSuiteChecks(
-      await runJson([
-        "gh",
-        "api",
-        "--paginate",
-        "--slurp",
-        `repos/${context.owner}/${context.repo}/commits/${head}/check-suites?per_page=100`,
-      ]),
+    const repo = `repos/${context.owner}/${context.repo}`;
+    const { checks, runningActionsSuites } = parseSuiteRead(
+      await slurp(`${repo}/commits/${head}/check-suites?per_page=100`),
       head,
       checksRead
     );
+    const betweenJobs = new Map<number, T.PendingCheck>();
+    for (const suite of runningActionsSuites) {
+      const pages = await slurp(
+        `${repo}/check-suites/${suite.id}/check-runs?filter=latest&per_page=100`
+      );
+      const check = betweenJobsCheck(suite, parseCheckRuns(pages), this.now());
+      if (check !== null) betweenJobs.set(suite.id, check);
+    }
+    if (betweenJobs.size === 0) return checks;
+
+    const workflowPages = await slurp(
+      `${repo}/actions/runs?head_sha=${head}&per_page=100`
+    );
+    for (const id of agentSuiteIds(workflowPages, head)) betweenJobs.delete(id);
+    return [...checks, ...betweenJobs.values()];
   }
 }
 
-export function unsettledSuiteChecks(
+function slurp(path: string): Promise<unknown> {
+  return runJson(["gh", "api", "--paginate", "--slurp", path]);
+}
+
+interface RunningActionsSuite {
+  readonly id: number;
+  readonly status: string;
+}
+
+interface ActionsCheckRun {
+  readonly status: string;
+  readonly activityAt: number;
+}
+
+const BETWEEN_JOBS_MS = 120_000;
+
+function betweenJobsCheck(
+  suite: RunningActionsSuite,
+  runs: readonly ActionsCheckRun[],
+  now: number
+): T.PendingCheck | null {
+  if (
+    !runs.some((run) => run.status !== "in_progress") ||
+    !runs.some((run) => now - run.activityAt <= BETWEEN_JOBS_MS)
+  )
+    return null;
+  return {
+    kind: "pending",
+    name: "GitHub Actions check suite",
+    reportedState: suite.status.toUpperCase(),
+    description: "has not finished",
+    link: "",
+    workflow: "",
+  };
+}
+
+function parseCheckRuns(pages: unknown): ActionsCheckRun[] {
+  return list(pages, "check run pages").flatMap((page) =>
+    list(at(page, ["check_runs"]), "check_runs").map((value) => {
+      const run = record(value, "check run");
+      const status = string(run.status, "check run.status").toLowerCase();
+      const field = status === "completed" ? "completed_at" : "started_at";
+      const activityAt = Date.parse(string(run[field], `check run.${field}`));
+      if (!Number.isFinite(activityAt)) missing(`check run.${field}`, run[field]);
+      return { status, activityAt };
+    })
+  );
+}
+
+function positiveInteger(value: unknown): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0
+    ? value
+    : null;
+}
+
+function agentSuiteIds(pages: unknown, head: string): Set<number> {
+  const ids = new Set<number>();
+  const slurped = list(pages, "workflow run pages");
+  if (slurped.length === 0) missing("workflow run pages", slurped);
+  for (const page of slurped) {
+    for (const value of list(at(page, ["workflow_runs"]), "workflow_runs")) {
+      const run = record(value, "workflow run");
+      if (string(run.head_sha, "workflow run.head_sha") !== head)
+        missing("workflow run.head_sha must match the queried head", run.head_sha);
+      if (typeof run.path !== "string" || !run.path.startsWith("dynamic/agents/"))
+        continue;
+      const id = positiveInteger(run.check_suite_id);
+      if (id === null) missing("workflow run.check_suite_id", run.check_suite_id);
+      ids.add(id);
+    }
+  }
+  return ids;
+}
+
+export function parseSuiteRead(
   pages: unknown,
   head: string,
   checksRead: T.CheckRead["kind"]
-): T.Check[] {
+) {
   const checks: T.Check[] = [];
+  const runningActionsSuites: RunningActionsSuite[] = [];
   const slurped = list(pages, "check suite pages");
   if (slurped.length === 0) missing("check suite pages", slurped);
   for (const page of slurped) {
@@ -648,7 +735,7 @@ export function unsettledSuiteChecks(
           "check suite.head_sha must match the queried head",
           suite.head_sha
         );
-      const status = string(suite.status, "check suite.status");
+      const status = string(suite.status, "check suite.status").toLowerCase();
       const conclusion = optionalString(
         suite.conclusion,
         "check suite.conclusion"
@@ -659,17 +746,24 @@ export function unsettledSuiteChecks(
       )
         continue;
       const app = isRecord(suite.app) ? suite.app : {};
+      const runs = suite.latest_check_runs_count;
+      const unfinishedActions = status !== "completed" && app.slug === "github-actions";
       const idleApp =
         status === "queued" &&
-        suite.latest_check_runs_count === 0 &&
+        runs === 0 &&
         typeof app.slug === "string" &&
         app.slug !== "github-actions";
       if (idleApp) continue;
-      const unseen =
-        suite.latest_check_runs_count === 0 &&
-        (conclusion === "action_required" ||
-          (status !== "completed" && app.slug === "github-actions"));
-      if (checksRead === "reported" && !unseen) continue;
+      const unseen = runs === 0 && (conclusion === "action_required" || unfinishedActions);
+      if (checksRead === "reported" && !unseen) {
+        if (unfinishedActions) {
+          if (positiveInteger(runs) === null)
+            missing("check suite.latest_check_runs_count", runs);
+          const id = positiveInteger(suite.id);
+          if (id !== null) runningActionsSuites.push({ id, status });
+        }
+        continue;
+      }
       const details = {
         name: `${typeof app.name === "string" ? app.name : "Unknown app"} check suite`,
         link: "",
@@ -697,7 +791,7 @@ export function unsettledSuiteChecks(
       });
     }
   }
-  return checks;
+  return { checks, runningActionsSuites };
 }
 export async function resolveChecks(
   reader: T.GitHubReader,

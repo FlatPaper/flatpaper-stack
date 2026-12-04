@@ -1,4 +1,4 @@
-import { expect, it } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { runPort } from "./port.test-helper.ts";
 
 it("returns unconfirmed STATUS and eventually READY for a repository without CI", () => {
@@ -36,7 +36,7 @@ it("waits when any PR commit reported CI", () => {
   }
 });
 
-import { fakeReader, pendingCheck } from "./fakes.test-helper.ts";
+import { fakeReader, passingCheck, pendingCheck } from "./fakes.test-helper.ts";
 import { readSnapshot, runSimple, runQueued } from "./policy.ts";
 import { parsePrNumber } from "./types.ts";
 import type * as T from "./types.ts";
@@ -48,9 +48,14 @@ function ticking() {
   let now = 0;
   return { now: () => now, observedAt: () => new Date(now * 1000).toISOString(), async sleep(seconds: number) { now += seconds; if (now > 3600) throw new Error("polling did not terminate"); } };
 }
-async function watch(reader = noChecks(), overrides: Partial<T.PollingOptions> = {}, clock = ticking()) {
+async function watch(
+  reader: T.GitHubReader = noChecks(),
+  overrides: Partial<T.PollingOptions> = {},
+  clock = ticking(),
+  statusOnly = false
+) {
   const events: T.ProgressVerdict[] = [];
-  const verdict = await runSimple({ dependencies: { reader, clock, emit: event => events.push(event) }, contexts: [context()], mode: "single", statusOnly: false, options: { ...options, ...overrides } });
+  const verdict = await runSimple({ dependencies: { reader, clock, emit: event => events.push(event) }, contexts: [context()], mode: "single", statusOnly, options: { ...options, ...overrides } });
   return { verdict, events, elapsed: clock.now() };
 }
 
@@ -115,4 +120,130 @@ it("keeps a queued frontier unconfirmed until 60 seconds", async () => {
     { at: 0, event: { reason: { kind: "checks-unreported" } } },
     { at: 60, event: { reason: { kind: "merge-queue" } } },
   ]);
+});
+
+describe("the head pushed just before the watch", () => {
+  const previous = "aaaa1111".repeat(5);
+  const pushed = "bbbb2222".repeat(5);
+  const later = "cccc3333".repeat(5);
+
+  const lagging = (clock: ReturnType<typeof ticking>): T.GitHubReader => {
+    const reader = fakeReader({
+      facts: { headRefOid: pushed },
+      commitRollups: [{ oid: pushed, state: "SUCCESS" }],
+    });
+    return {
+      ...reader,
+      async pullRequest(requested) {
+        const facts = await reader.pullRequest(requested);
+        return clock.now() === 0
+          ? { ...facts, headRefOid: previous, mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" }
+          : facts;
+      },
+    };
+  };
+
+  it("retries the previous head's conflict until GitHub reports the pushed head", async () => {
+    const clock = ticking();
+    const result = await watch(lagging(clock), { expectedHead: pushed, maxQueryErrors: 3 }, clock);
+    expect(result.events).toMatchObject([{
+      kind: "RETRY",
+      failure: { kind: "snapshot-changed", retryable: true },
+    }]);
+    expect(result.verdict).toMatchObject({ kind: "READY", exitCode: 0 });
+  });
+
+  it("matches the pushed head by a short SHA", async () => {
+    const clock = ticking();
+    const result = await watch(
+      lagging(clock),
+      { expectedHead: pushed.slice(0, 7), maxQueryErrors: 3 },
+      clock
+    );
+    expect(result.verdict).toMatchObject({ kind: "READY", exitCode: 0 });
+  });
+
+  it("follows a later push after a snapshot reports the expected head", async () => {
+    const clock = ticking();
+    const reader = fakeReader({
+      facts: { headRefOid: later },
+      commitRollups: [{ oid: pushed, state: null }, { oid: later, state: "SUCCESS" }],
+    });
+    const moving: T.GitHubReader = {
+      ...reader,
+      async checksFastPath() {
+        return { kind: "checks", checks: [passingCheck(clock.now() === 0 ? "pushed CI" : "later CI")] };
+      },
+      async pullRequest(requested) {
+        const facts = await reader.pullRequest(requested);
+        return clock.now() === 0
+          ? { ...facts, headRefOid: pushed, mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" }
+          : facts;
+      },
+    };
+    const result = await watch(moving, { expectedHead: pushed }, clock);
+    expect(result.events).toMatchObject([{
+      kind: "WAITING",
+      reason: { kind: "mergeability-unknown" },
+    }]);
+    expect(result.verdict).toMatchObject({
+      kind: "READY",
+      scope: { pr: { proof: { ci: { all: [{ name: "later CI" }] } } } },
+    });
+  });
+
+  it("follows a later push that invalidates the snapshot of the expected head", async () => {
+    const reader = fakeReader({
+      facts: { headRefOid: later },
+      commitRollups: [{ oid: pushed, state: "SUCCESS" }, { oid: later, state: "SUCCESS" }],
+    });
+    let first = true;
+    const moving: T.GitHubReader = {
+      ...reader,
+      async pullRequest(requested) {
+        const facts = await reader.pullRequest(requested);
+        if (!first) return facts;
+        first = false;
+        return { ...facts, headRefOid: pushed };
+      },
+    };
+    const result = await watch(moving, { expectedHead: pushed, maxQueryErrors: 3 });
+    expect(result.events).toMatchObject([{
+      kind: "RETRY",
+      failure: { kind: "snapshot-changed", detail: expect.stringContaining(later) },
+    }]);
+    expect(result.verdict).toMatchObject({ kind: "READY", exitCode: 0 });
+  });
+
+  it("gives a status-only read the pushed head's row", async () => {
+    const clock = ticking();
+    const result = await watch(
+      lagging(clock),
+      { expectedHead: pushed, maxQueryErrors: 3 },
+      clock,
+      true
+    );
+    expect(result.events).toMatchObject([{ kind: "RETRY" }]);
+    expect(result.verdict).toMatchObject({
+      kind: "STATUS",
+      rows: [{ kind: "open", facts: { headRefOid: pushed, mergeStateStatus: "CLEAN" } }],
+    });
+  });
+
+  it("names both heads when the expected head exhausts the query error budget", async () => {
+    const reader = fakeReader({ facts: { headRefOid: previous } });
+    const { verdict } = await watch(reader, { expectedHead: pushed });
+    expect(verdict).toMatchObject({
+      kind: "BLOCKER",
+      exitCode: 7,
+      blocker: {
+        kind: "status-query",
+        failure: {
+          kind: "snapshot-changed",
+          retryable: true,
+          detail: `GitHub reports head ${previous}, not the expected head ${pushed}`,
+        },
+      },
+    });
+  });
 });
