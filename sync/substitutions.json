@@ -61,7 +61,7 @@
       "rationale": "skill rename (setup-pstack/ -> setup-flatpaper-stack/)"
     },
     {
-      "regex": "(?<![\\w.:/~@-])/(architect|arena|automate-me|benchmark-checklist|blast-radius|bro|control-cli|control-ui|correct|create-formal-verification-skill|create-verification-skill|deslop|figure-it-out|flatpaper-help|flatpaper-mode|how|in-your-own-words|interrogate|ketchup|ketchup-video|maintain-formal-verification-skill|maintain-verification-skill|no-comments|recall|reflect|setup-flatpaper-stack|sharpen|show-me-your-work|statechart|swarm|tdd|teach|technical-writing|typescript-best-practices|unslop|verify-this|why)(?![\\w/-])",
+      "regex": "(?<![\\w.:/~@-])/(architect|arena|automate-me|benchmark-checklist|blast-radius|bro|control-cli|control-ui|correct|create-formal-verification-skill|create-verification-skill|deslop|figure-it-out|flatpaper-help|flatpaper-mode|how|in-your-own-words|interrogate|ketchup|ketchup-video|maintain-formal-verification-skill|maintain-verification-skill|no-comments|no-prose|recall|reflect|reframe|setup-flatpaper-stack|sharpen|show-me-your-work|statechart|swarm|tdd|teach|technical-writing|typescript-best-practices|unslop|verify-this|why)(?![\\w/-])",
       "replacement": "/flatpaper-stack:$1",
       "rationale": "a slash command for a bundled skill takes the plugin prefix on Claude Code; the lookarounds leave paths such as ../how/SKILL.md and skills/how alone"
     },
@@ -142,6 +142,12 @@
       "pattern": ".cursor/skills/",
       "replacement": ".claude/skills/",
       "rationale": "project and personal skills live under .claude/skills/ on Claude Code"
+    },
+    {
+      "pattern": ".cursor/rules/",
+      "files": "^skills/no-prose/SKILL\\.md$",
+      "replacement": ".claude/rules/",
+      "rationale": "project rules live under .claude/rules/ on Claude Code"
     },
     {
       "pattern": "with the pstack [",

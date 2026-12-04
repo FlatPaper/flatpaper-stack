@@ -22,7 +22,8 @@ Three ideas carry it:
 | [`gh`](https://cli.github.com), logged in | Reading PRs, issues, and history in `why`, `recall`, and PR work | Those steps say they couldn't check GitHub |
 | [model-seats](https://github.com/FlatPaper/model-seats) and the [Codex plugin](https://github.com/openai/codex-plugin-cc) | Codex models for roles, including cross-family reviews in `arena`, `interrogate`, `architect`, and `show-me-your-work` | Those seats fall back to Claude or are skipped, and the skill says so |
 | Node 22.18+ (or 23.6+), Bun 1.1.5+, or Deno 2.0+ | `statechart` and the formal-verification skills | Those skills can't run |
-| [`mise`](https://mise.jdx.dev) | `statechart` installs TLC and Java through it on first run, which needs the network | `statechart` can't run |
+| [`mise`](https://mise.jdx.dev) | `statechart` installs TLC and Java through it on the first TLA+ run, and Lean when it isn't found, which needs the network | `statechart` can't run in TLA+ mode |
+| Lean v4.34.1 | `statechart` uses `lean` and `lake` at v4.34.1, found via `LEAN_SYSROOT` or `PATH`, else installed through `mise` | Lean mode can't run without one of those, or on a platform with no pinned `mise` asset, such as Windows |
 | `ffmpeg` and a headless Chromium | `ketchup-video` | It gives the text catch-up only |
 | Playwright, or the app's own browser test setup | `control-ui` | It builds a smaller harness, or stops and says why |
 | `tmux` | `control-cli` | It falls back to a small PTY script |

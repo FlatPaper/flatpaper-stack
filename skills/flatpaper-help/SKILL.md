@@ -62,6 +62,7 @@ The default answer is `/flatpaper-stack:flatpaper-mode`, which runs most of the 
 | Do any non-trivial task with rigor | [`/flatpaper-stack:flatpaper-mode`](../flatpaper-mode/SKILL.md) |
 | Check that the agent understood their goal and the problem before it starts | [`/flatpaper-stack:in-your-own-words`](../in-your-own-words/SKILL.md) |
 | Get a prompt rewritten deeper, not bigger, before sending it: what a top professional would add, their raw material and methods, and an outside check. It returns the prompt and doesn't do the task | [`/flatpaper-stack:sharpen`](../sharpen/SKILL.md) |
+| Learn the expert words for what they're building, including words borrowed from neighboring fields, with every cited source checked, and get their description rewritten with them | [`/flatpaper-stack:reframe`](../reframe/SKILL.md) |
 | Know how code works now, or where new code should live | [`/flatpaper-stack:how`](../how/SKILL.md) |
 | Know why code is shaped this way, or where a number came from | [`/flatpaper-stack:why`](../why/SKILL.md) |
 | Understand a change or subsystem, explained plainly | [`/flatpaper-stack:teach`](../teach/SKILL.md) |
@@ -84,7 +85,7 @@ The default answer is `/flatpaper-stack:flatpaper-mode`, which runs most of the 
 | Bring a verification skill and its feature map back in line with the app | [`/flatpaper-stack:maintain-verification-skill`](../maintain-verification-skill/SKILL.md) |
 | Formally verify a race, invariant, or other property that tests rarely reach | [`/flatpaper-stack:create-formal-verification-skill`](../create-formal-verification-skill/SKILL.md) |
 | Bring a formal verification back in line after the code it covers changed, and learn whether a failure is drift or a bug | [`/flatpaper-stack:maintain-formal-verification-skill`](../maintain-formal-verification-skill/SKILL.md) |
-| Show a PM or designer what the user sees as a chart checked by a TLA+ model, with the shortest path to each state that breaks a rule | [`/flatpaper-stack:statechart`](../statechart/SKILL.md) |
+| Show a TLA+ model or a Lean 4 proof as Mermaid charts, with the shortest path to each rule break or unproven gap | [`/flatpaper-stack:statechart`](../statechart/SKILL.md) |
 | Vet a performance number before reporting or acting on it | [`/flatpaper-stack:benchmark-checklist`](../benchmark-checklist/SKILL.md) |
 | Run a large or cross-cutting change, or one to review after stepping away | [`/flatpaper-stack:figure-it-out`](../figure-it-out/SKILL.md) |
 | Keep a decision log during a run, and review it afterward | [`/flatpaper-stack:show-me-your-work`](../show-me-your-work/SKILL.md) |
@@ -92,6 +93,7 @@ The default answer is `/flatpaper-stack:flatpaper-mode`, which runs most of the 
 | Turn what a finished task taught into skill edits | [`/flatpaper-stack:reflect`](../reflect/SKILL.md) |
 | Stop agents from repeating the same mistakes in this repo | [`/flatpaper-stack:correct`](../correct/SKILL.md) |
 | Pick a model for each role and a reasoning budget | [`/flatpaper-stack:setup-flatpaper-stack`](../setup-flatpaper-stack/SKILL.md) |
+| Audit agent-facing prose, replace enforceable rules with code and checks, and prune the rest by blinded ablation | [`/flatpaper-stack:no-prose`](../no-prose/SKILL.md) |
 | Find their way around flatpaper-stack | `/flatpaper-stack:flatpaper-help` |
 
 If a skill directory next to this one is missing from the table, read its frontmatter and route by its description. The `principle-*` directories are covered under principles below.
@@ -104,6 +106,7 @@ Close calls:
 - `/flatpaper-stack:interrogate` reviews the diff. `/flatpaper-stack:blast-radius` looks for breakage outside the diff and proves the one fact that makes the change safe.
 - `/flatpaper-stack:recall` rebuilds context across recent chats. `/flatpaper-stack:ketchup` covers only this chat since the user's last message. Resuming one specific chat or branch is the Session pickup playbook.
 - `/flatpaper-stack:figure-it-out` designs one rigorous run. The Autonomous run playbook drives one task to a finish condition.
+- `/flatpaper-stack:correct` starts from recurring agent mistakes and encodes fixes. `/flatpaper-stack:no-prose` audits existing docs, rules, and skills top-down and deletes prose that fails blinded ablation.
 
 Not in flatpaper-stack:
 

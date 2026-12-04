@@ -11,33 +11,14 @@ import { loadConfig, openUpstream } from "../scripts/sync.mjs";
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const UPSTREAM = process.env.FLATPAPER_UPSTREAM;
 const skip = UPSTREAM ? false : "set FLATPAPER_UPSTREAM to a clone of https://github.com/cursor/plugins to run the real-tree and replay checks";
-const PIN = "e58dd043600587dbaf58ba315e7f2b38373eeb43";
-const REPLAY_FROM = "519d36aa98955bf680db01bcde5fdfba686dc901";
+const PIN = "eae858f3b0c8f6feb1cc2b37095d13133261fc58";
+const REPLAY_FROM = "e58dd043600587dbaf58ba315e7f2b38373eeb43";
 const REPLAY_CONFLICTS = [
-  "agents/comment-sicko.md",
-  "agents/flatpaper-agent.md",
-  "skills/architect/SKILL.md",
   "skills/arena/SKILL.md",
-  "skills/automate-me/SKILL.md",
-  "skills/blast-radius/SKILL.md",
-  "skills/figure-it-out/SKILL.md",
   "skills/flatpaper-help/SKILL.md",
   "skills/flatpaper-mode/SKILL.md",
-  "skills/flatpaper-mode/playbooks/autopilot-full.md",
-  "skills/flatpaper-mode/playbooks/babysit.md",
-  "skills/flatpaper-mode/playbooks/opening-a-pr.md",
-  "skills/flatpaper-mode/playbooks/session-pickup.md",
-  "skills/flatpaper-mode/playbooks/shipping.md",
-  "skills/flatpaper-mode/playbooks/worktree-cleanup.md",
-  "skills/interrogate/SKILL.md",
-  "skills/ketchup-video/SKILL.md",
-  "skills/no-comments/SKILL.md",
-  "skills/principle-explain-the-number/SKILL.md",
-  "skills/recall/SKILL.md",
-  "skills/reflect/SKILL.md",
+  "skills/flatpaper-mode/playbooks/eval.md",
   "skills/setup-flatpaper-stack/SKILL.md",
-  "skills/show-me-your-work/SKILL.md",
-  "skills/swarm/SKILL.md",
 ];
 const NEVER_TOUCH = ["models.json", "scripts/", "tests/", "hooks/", ".claude-plugin/", "LICENSE", "README.md", "sync/forks.json", "sync/substitutions.json"];
 
@@ -94,7 +75,7 @@ test("a real run at the pin writes nothing", { skip }, () => {
   assert.deepEqual(snapshot(root), before);
 });
 
-test("replay: 519d36a to e58dd04 rebuilds flatpaper's tree", { skip }, () => {
+test("replay: e58dd04 to eae858f rebuilds flatpaper's tree", { skip }, () => {
   const root = copyRepo();
   const head = snapshot(root);
   const cfg = loadConfig(root);
@@ -109,7 +90,7 @@ test("replay: 519d36a to e58dd04 rebuilds flatpaper's tree", { skip }, () => {
   } finally {
     up.close();
   }
-  assert.equal(range.size, 99, "the range touches 99 carried files");
+  assert.equal(range.size, 107, "the range touches 107 carried files");
   const forksInRange = [...range.keys()].filter((p) => cfg.forks.has(p));
   for (const [path, blob] of range) {
     if (cfg.forks.has(path)) continue;
@@ -124,7 +105,7 @@ test("replay: 519d36a to e58dd04 rebuilds flatpaper's tree", { skip }, () => {
   const upstreamJson = join(root, "sync/upstream.json");
   writeFileSync(upstreamJson, readFileSync(upstreamJson, "utf8").replace(PIN, REPLAY_FROM));
   git(root, "add", "-A");
-  git(root, "commit", "-q", "-m", "rewind to 519d36a");
+  git(root, "commit", "-q", "-m", "rewind to e58dd04");
 
   const before = snapshot(root);
   const blocked = sync(root, PIN.slice(0, 7));
@@ -135,8 +116,11 @@ test("replay: 519d36a to e58dd04 rebuilds flatpaper's tree", { skip }, () => {
   assert.deepEqual(snapshot(root), before, "a blocked run writes nothing");
 
   const r = sync(root, PIN.slice(0, 7), ...REPLAY_CONFLICTS.flatMap((p) => ["--resolved", p]));
-  assert.equal(r.status, 0, r.out);
+  assert.equal(r.status, 1, r.out);
   assert.match(r.out, /0 problems/);
+  assert.match(r.out, /FOLLOW-UPS: 2/);
+  assert.match(r.out, /new skill +skills\/no-prose\//);
+  assert.match(r.out, /new skill +skills\/reframe\//);
   const after = snapshot(root);
   for (const path of range.keys()) {
     if (cfg.forks.has(path)) continue;
