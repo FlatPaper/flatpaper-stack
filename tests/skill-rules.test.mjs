@@ -34,7 +34,7 @@ const rules = [
   {
     source: "judgment questions get a second seat after the explorer",
     file: "skills/flatpaper-mode/SKILL.md",
-    phrase: "When the question needs judgment, such as why the code works this way, which design fits, or a verdict on each item, a second read-only seat on the `how explainer` role answers it from the explorer's findings.",
+    phrase: "When the question needs judgment, such as why the code works this way, which design fits, or a verdict on each item, a second read-only seat on the `how explainer` role, not the `judgment and prose` role, answers it from the explorer's findings.",
   },
   {
     source: "review tiers review every diff at its highest risk tier",
