@@ -117,24 +117,28 @@ function readLayer(path, source) {
 
 const formatRef = (ref) => `${ref.provider === "parent" ? "parent" : `${ref.provider}/${ref.model}`}:${ref.effort}`;
 
+export function loadModelTable({ cwd, home }) {
+  const path = fileURLToPath(new URL("../models.json", import.meta.url));
+  const catalogText = readFileSync(path, "utf8");
+  const catalog = parseCatalog(catalogText);
+  const bundled = { source: "bundled", path, lines: new Map([...catalog.roles].map(([name, role]) =>
+    [name, { refs: role.value, source: "bundled", path,
+      lineNo: catalogText.slice(0, catalogText.indexOf(JSON.stringify(name))).split("\n").length }])) };
+  const root = repoRoot(cwd);
+  const layers = [bundled, readLayer(join(home, ".claude/flatpaper-stack/models.md"), "user")];
+  if (root) layers.push(readLayer(join(root, ".agents/models.md"), "repo"));
+  const installed = readInstalled(home);
+  return { table: resolve(catalog, layers, installed), problems: check(catalog, layers, installed) };
+}
+
 function main() {
   const checking = process.argv.includes("--check");
   let problems;
   try {
-    const path = fileURLToPath(new URL("../models.json", import.meta.url));
-    const catalogText = readFileSync(path, "utf8");
-    const catalog = parseCatalog(catalogText);
-    const bundled = { source: "bundled", path, lines: new Map([...catalog.roles].map(([name, role]) =>
-      [name, { refs: role.value, source: "bundled", path,
-        lineNo: catalogText.slice(0, catalogText.indexOf(JSON.stringify(name))).split("\n").length }])) };
-    const home = homedir();
-    const root = repoRoot(process.cwd());
-    const layers = [bundled, readLayer(join(home, ".claude/flatpaper-stack/models.md"), "user")];
-    if (root) layers.push(readLayer(join(root, ".agents/models.md"), "repo"));
-    const installed = readInstalled(home);
-    problems = check(catalog, layers, installed);
+    const loaded = loadModelTable({ cwd: process.cwd(), home: homedir() });
+    problems = loaded.problems;
     if (!checking) {
-      const table = resolve(catalog, layers, installed);
+      const { table } = loaded;
       for (const [role, { line }] of table) console.log(`${role}: ${line?.refs.map(formatRef).join(", ") || "none"}  [${line?.source ?? "none"}]`);
       for (const [role, { skipped }] of table) for (const { line, reason } of skipped) {
         console.log(`skipped ${role}: ${line.refs.map(formatRef).join(", ")} [${line.source}] ${line.path}:${line.lineNo}: ${reason}`);

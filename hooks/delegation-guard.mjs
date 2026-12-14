@@ -2,8 +2,10 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
+import { loadModelTable } from "../scripts/resolve-models.mjs";
+import { EFFORTS } from "../scripts/stamp-models.mjs";
 import { advanceModeScan } from "./mode-scan.mjs";
 
 const EDIT_REASON = "Delegate this edit to a subagent on the step's role in the models file (trivial edits for cleanup)";
@@ -54,17 +56,34 @@ function productFile(path) {
   return ignored.status === 1;
 }
 
+const GIT_OPTIONS_WITH_ARGUMENTS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--attr-source", "--config-env"]);
+
 function broadSearch(command) {
-  let git = false;
+  let gitGrep = false;
+  let gitFileList = false;
   let grep = false;
   let ls = false;
   let recursiveGrep = false;
   let recursiveLs = false;
+  const words = [];
   for (const token of command.split(/[\s;|&()<>`$]+/)) {
     const word = token.replace(/['"\\]/g, "");
+    if (word || token === '""' || token === "''") words.push(word);
+  }
+  for (const [index, word] of words.entries()) {
     const name = basename(word);
     if (name === "find" || name === "rg" || name === "fd") return name;
-    if (name === "git") git = true;
+    if (name === "git" && !gitGrep) {
+      for (let next = index + 1; next < words.length; next++) {
+        const option = words[next];
+        if (GIT_OPTIONS_WITH_ARGUMENTS.has(option)) next++;
+        else if (!option.startsWith("-")) {
+          gitGrep = option === "grep";
+          if (option === "ls-files" || option === "ls-tree") gitFileList = true;
+          break;
+        }
+      }
+    }
     if (name === "grep") grep = true;
     if (name === "ls") ls = true;
     const options = /^-[a-zA-Z0-9]*/.exec(word)?.[0] ?? "";
@@ -74,9 +93,45 @@ function broadSearch(command) {
     if (word.startsWith("--deref")) recursiveGrep = true;
     if (word === "recurse" || word.endsWith("=recurse")) recursiveGrep = true;
   }
-  if (git && grep) return "git grep";
+  if (gitGrep || (gitFileList && grep)) return "git grep";
   if (grep && recursiveGrep) return "recursive grep";
   if (ls && recursiveLs) return "recursive ls";
+}
+
+function agentDenyReason({ prompt, model, effort }, table) {
+  const override = /^Model override: \S/m.test(prompt);
+  const role = /^Role: (.+)$/m.exec(prompt)?.[1].trim();
+  if (!role && !override) return "Add Role: <role> using a role from the table, or Model override: <reason> when the user named the model, the task needs Claude-only tools, or references/spawning.md sends the spawn to a fallback";
+  const key = role && (table.has(role) ? role : [...table.keys()].find((key) => key.split(",").some((name) => name.trim() === role)));
+  if (role && !key) return `Unknown role ${role}. Use a role from the table: ${[...table.keys()].join(", ")}`;
+
+  const refs = table.get(key)?.line?.refs ?? [];
+  const rank = EFFORTS.indexOf(effort);
+  if (override) {
+    if (rank < 0) return "Pass an effort with Model override: <reason>";
+    if (refs.length === 0) return;
+    const floor = Math.min(...refs.map((ref) => EFFORTS.indexOf(ref.effort)));
+    if (rank < floor) return `Role ${key} expects effort ${EFFORTS[floor]} or above`;
+    return;
+  }
+
+  const agentRefs = refs.filter(({ provider }) => provider === "claude" || provider === "parent");
+  if (agentRefs.length === 0) {
+    const route = refs.some(({ provider }) => provider === "codex")
+      ? "runs as a Codex seat per references/spawning.md"
+      : "has no Claude or parent model in the resolved table";
+    return `Role ${key} ${route}. Add Model override: <reason> when the task needs Claude-only tools or references/spawning.md sends the spawn to a fallback`;
+  }
+
+  const matches = agentRefs.some((ref) => rank >= EFFORTS.indexOf(ref.effort) && (ref.provider === "parent"
+    ? model == null
+    : model === ref.model || (typeof model === "string" && model.startsWith("claude-") && model.includes(ref.model))));
+  if (matches) return;
+  const expected = agentRefs.map((ref) => {
+    const model = ref.provider === "parent" ? "the parent model (omit model)" : `model ${ref.model}`;
+    return `${model} with effort ${ref.effort} or above`;
+  });
+  return `Role ${key} expects ${expected.join(" or ")}`;
 }
 
 function largeRead(path, input) {
@@ -122,6 +177,9 @@ function main() {
     if (largeRead(targetPath(input.cwd, tool.file_path), tool)) reason = LOOKUP_REASON;
   } else if (input.tool_name === "Grep") {
     if (tool.path == null || statSync(targetPath(input.cwd, tool.path)).isDirectory()) reason = LOOKUP_REASON;
+  } else if (input.tool_name === "Agent" && tool.subagent_type === "flatpaper-stack:flatpaper-agent") {
+    const { table } = loadModelTable({ cwd: input.cwd, home: homedir() });
+    reason = agentDenyReason(tool, table);
   }
   if (reason) console.log(JSON.stringify({ hookSpecificOutput: {
     hookEventName: "PreToolUse",
