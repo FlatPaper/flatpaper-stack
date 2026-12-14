@@ -92,6 +92,16 @@ const rules = [
     phrase: "Claude Code defers `TaskCreate` and `TaskUpdate`, so load them with `ToolSearch`",
   },
   {
+    source: "close tasks with a real tool call",
+    file: "skills/flatpaper-mode/SKILL.md",
+    phrase: "At the end of a turn, put the closing `TaskUpdate` in the same message as the last real tool call. If that call decides whether the step is done, leave the step open and close it with the next turn's first real tool call. A reminder about the task tools does not warrant a call of its own.",
+  },
+  {
+    source: "flatpaper-agent briefs name a role or a model override",
+    file: "skills/flatpaper-mode/SKILL.md",
+    phrase: "Every `flatpaper-agent` brief carries a `Role: <role>` line naming the role whose line it uses. Use `Model override: <reason>` when the user named the model or the task needs Claude-only tools. The delegation guard denies a spawn whose model or effort does not match the role line.",
+  },
+  {
     source: "#22 open the task list before any other tool call",
     file: "skills/flatpaper-mode/SKILL.md",
     phrase: "Do both before any tool call except reading the playbook or the skill it routes to",
@@ -305,6 +315,11 @@ const rules = [
     source: "PR3b Codex briefs carry the worker preamble",
     file: "skills/flatpaper-mode/references/spawning.md",
     phrase: "Start every Codex brief with `Read <path>/worker.md before anything else.`, just like an Agent kickoff.",
+  },
+  {
+    source: "finished Codex seat outputs are read together",
+    file: "skills/flatpaper-mode/references/spawning.md",
+    phrase: "When more than one seat has finished, read all their output files in one Bash call.",
   },
   {
     source: "PR3b Comment Sicko uses the general agent rule",
