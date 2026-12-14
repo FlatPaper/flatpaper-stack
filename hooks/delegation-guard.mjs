@@ -103,7 +103,7 @@ function agentDenyReason({ prompt, model, effort }, table) {
   const role = /^Role: (.+)$/m.exec(prompt)?.[1].trim();
   if (!role && !override) return "Add Role: <role> using a role from the table, or Model override: <reason> when the user named the model, the task needs Claude-only tools, or references/spawning.md sends the spawn to a fallback";
   const key = role && (table.has(role) ? role : [...table.keys()].find((key) => key.split(",").some((name) => name.trim() === role)));
-  if (!key && !override) return `Unknown role ${role}. Use a role from the table: ${[...table.keys()].join(", ")}`;
+  if (role && !key) return `Unknown role ${role}. Use a role from the table: ${[...table.keys()].join(", ")}`;
 
   const refs = table.get(key)?.line?.refs ?? [];
   const rank = EFFORTS.indexOf(effort);

@@ -209,6 +209,7 @@ function modelFile(directory, text) {
 for (const [name, input, reason] of [
   ["requires a role line", { prompt: "Fix the bug. Role: bug-fix" }, /Role: <role>.*Model override: <reason>.*user named the model.*Claude-only tools, or references\/spawning\.md sends the spawn to a fallback/],
   ["lists roles for an unknown role", { prompt: "Role: made up" }, /Unknown role made up.*feature, refactoring.*bug-fix/],
+  ["denies an unknown role with a model override", { prompt: `Role: bugfix\n${modelOverride}`, model: "haiku", effort: "low" }, /Unknown role bugfix/],
   ["allows the matching model and effort", {}],
   ["denies lower effort", { effort: "medium" }, /Role bug-fix expects model opus with effort high or above/],
   ["denies missing effort", { effort: undefined }, /Role bug-fix expects model opus with effort high or above/],
