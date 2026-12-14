@@ -198,6 +198,8 @@ for (const command of [
 }
 
 const agent = { subagent_type: "flatpaper-stack:flatpaper-agent", model: "opus", effort: "high", prompt: "Read worker.md.\nRole: bug-fix\nMake the change." };
+const modelOverride = "Model override: The user requested this model.";
+const bugFixOverride = `${agent.prompt}\n${modelOverride}`;
 
 function modelFile(directory, text) {
   mkdirSync(directory, { recursive: true });
@@ -212,7 +214,10 @@ for (const [name, input, reason] of [
   ["denies missing effort", { effort: undefined }, /Role bug-fix expects model opus with effort high or above/],
   ["allows higher effort", { effort: "xhigh" }],
   ["allows a full model id", { model: "claude-opus-5-5" }],
-  ["allows an override line", { prompt: "Read worker.md.\nModel override: The user requested this model.", model: "haiku" }],
+  ["denies lower effort with a model override", { prompt: bugFixOverride, model: "haiku", effort: "low" }, /Role bug-fix expects effort high or above/],
+  ["allows a model override at the role's effort", { prompt: bugFixOverride, model: "haiku" }],
+  ["denies missing effort with a model override", { prompt: bugFixOverride, model: "haiku", effort: undefined }, /Pass an effort with Model override:/],
+  ["allows a model override without a role", { prompt: modelOverride, model: "haiku", effort: "low" }],
   ["requires a reason on the override line", { prompt: "Model override: \nRole: bug-fix", model: "haiku" }, /expects model opus/],
   ["allows a different agent type", { prompt: "Fix the bug.", subagent_type: "Explore" }],
   ["allows feature as a role alias", { prompt: "Role: feature", model: "sonnet" }],
@@ -234,7 +239,7 @@ test("Agent checks only active flatpaper-mode sessions", (t) => {
   assert.equal(session(t, { active: false }).run("Agent", { ...agent, prompt: "Fix the bug." }), "");
 });
 
-test("Agent denies a Codex role when installed and uses the fallback when absent", (t) => {
+test("Agent checks routing and override effort for an installed Codex role", (t) => {
   const s = session(t);
   modelFile(join(s.home, ".claude/flatpaper-stack"), "bug-fix: codex/default:high\n");
   assert.equal(s.run("Agent", { ...agent, model: undefined }), "");
@@ -243,13 +248,21 @@ test("Agent denies a Codex role when installed and uses the fallback when absent
   writeFileSync(join(plugins, "installed_plugins.json"), JSON.stringify({ plugins: { "model-seats@local": [], "codex@local": [] } }));
   const reason = denied(s.run("Agent", agent), "agent");
   assert.match(reason, /bug-fix.*Codex seat.*references\/spawning\.md.*Model override:.*Claude-only tools or references\/spawning\.md sends the spawn to a fallback/);
+  const override = { ...agent, prompt: bugFixOverride, model: "haiku" };
+  assert.equal(s.run("Agent", override), "");
+  assert.match(denied(s.run("Agent", { ...override, effort: "medium" }), "agent"), /Role bug-fix expects effort high or above/);
+
+  modelFile(join(s.home, ".claude/flatpaper-stack"), "arena runners: claude/opus:high, codex/default:medium\n");
+  const panelOverride = { ...override, prompt: `Role: arena runners\n${modelOverride}`, effort: "medium" };
+  assert.equal(s.run("Agent", panelOverride), "");
+  assert.match(denied(s.run("Agent", { ...panelOverride, effort: "low" }), "agent"), /Role arena runners expects effort medium or above/);
 });
 
 test("Agent requires an override when the role resolves to none", (t) => {
   const s = session(t);
   const input = { ...agent, model: undefined, prompt: "Role: arena cross-judge pool" };
   assert.match(denied(s.run("Agent", input), "agent"), /Role arena cross-judge pool has no Claude or parent model/);
-  assert.equal(s.run("Agent", { ...input, prompt: `${input.prompt}\nModel override: Use parent per references/spawning.md.` }), "");
+  assert.equal(s.run("Agent", { ...input, prompt: `${input.prompt}\nModel override: Use parent per references/spawning.md.`, effort: "low" }), "");
 });
 
 test("Agent uses the repo role line over the user role line", (t) => {

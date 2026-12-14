@@ -99,7 +99,7 @@ const rules = [
   {
     source: "flatpaper-agent briefs name a role or a model override",
     file: "skills/flatpaper-mode/SKILL.md",
-    phrase: "Every `flatpaper-agent` brief carries a `Role: <role>` line naming the role whose line it uses. Use `Model override: <reason>` when the user named the model, the task needs Claude-only tools, or `references/spawning.md` sends the spawn to a fallback. The delegation guard denies a spawn whose model or effort does not match the role line.",
+    phrase: "Every `flatpaper-agent` brief carries a `Role: <role>` line naming the role whose line it uses. Use `Model override: <reason>` when the user named the model, the task needs Claude-only tools, or `references/spawning.md` sends the spawn to a fallback. The delegation guard denies a spawn whose model or effort does not match the role line. A model override keeps the role's effort floor.",
   },
   {
     source: "#22 open the task list before any other tool call",

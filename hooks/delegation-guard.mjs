@@ -99,13 +99,22 @@ function broadSearch(command) {
 }
 
 function agentDenyReason({ prompt, model, effort }, table) {
-  if (/^Model override: \S/m.test(prompt)) return;
+  const override = /^Model override: \S/m.test(prompt);
   const role = /^Role: (.+)$/m.exec(prompt)?.[1].trim();
-  if (!role) return "Add Role: <role> using a role from the table, or Model override: <reason> when the user named the model, the task needs Claude-only tools, or references/spawning.md sends the spawn to a fallback";
-  const key = table.has(role) ? role : [...table.keys()].find((key) => key.split(",").some((name) => name.trim() === role));
-  if (!key) return `Unknown role ${role}. Use a role from the table: ${[...table.keys()].join(", ")}`;
+  if (!role && !override) return "Add Role: <role> using a role from the table, or Model override: <reason> when the user named the model, the task needs Claude-only tools, or references/spawning.md sends the spawn to a fallback";
+  const key = role && (table.has(role) ? role : [...table.keys()].find((key) => key.split(",").some((name) => name.trim() === role)));
+  if (!key && !override) return `Unknown role ${role}. Use a role from the table: ${[...table.keys()].join(", ")}`;
 
-  const refs = table.get(key).line?.refs ?? [];
+  const refs = table.get(key)?.line?.refs ?? [];
+  const rank = EFFORTS.indexOf(effort);
+  if (override) {
+    if (rank < 0) return "Pass an effort with Model override: <reason>";
+    if (refs.length === 0) return;
+    const floor = Math.min(...refs.map((ref) => EFFORTS.indexOf(ref.effort)));
+    if (rank < floor) return `Role ${key} expects effort ${EFFORTS[floor]} or above`;
+    return;
+  }
+
   const agentRefs = refs.filter(({ provider }) => provider === "claude" || provider === "parent");
   if (agentRefs.length === 0) {
     const route = refs.some(({ provider }) => provider === "codex")
@@ -114,7 +123,6 @@ function agentDenyReason({ prompt, model, effort }, table) {
     return `Role ${key} ${route}. Add Model override: <reason> when the task needs Claude-only tools or references/spawning.md sends the spawn to a fallback`;
   }
 
-  const rank = EFFORTS.indexOf(effort);
   const matches = agentRefs.some((ref) => rank >= EFFORTS.indexOf(ref.effort) && (ref.provider === "parent"
     ? model == null
     : model === ref.model || (typeof model === "string" && model.startsWith("claude-") && model.includes(ref.model))));
