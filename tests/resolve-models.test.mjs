@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseCatalog } from "../scripts/stamp-models.mjs";
-import { parseLayer, readInstalled, resolve, check } from "../scripts/resolve-models.mjs";
+import { parseLayer, readInstalled, resolve, check, loadModelTable } from "../scripts/resolve-models.mjs";
 
 const script = fileURLToPath(new URL("../scripts/resolve-models.mjs", import.meta.url));
 const catalog = parseCatalog(readFileSync(new URL("../models.json", import.meta.url), "utf8"));
@@ -187,6 +187,24 @@ test("CLI uses nearest git ancestor and shows whole-line skips", (t) => {
   assert.match(out, /^how explorer: claude\/sonnet:medium  \[bundled\]$/m);
   assert.match(out, /skipped how explorer: codex\/default:high \[repo\].*model-seats/);
   assert.doesNotMatch(out, /^how explorer: claude\/opus/m);
+});
+
+test("loadModelTable returns the role lines and skips printed by the CLI", (t) => {
+  const f = fixture(t);
+  f.put(join(f.home, ".claude/flatpaper-stack/models.md"), "how explorer: claude/opus:high\n");
+  f.put(join(f.repo, ".agents/models.md"), "how explorer: codex/default:high\nbug-fix: parent:max\n");
+  const { table } = loadModelTable({ cwd: realpathSync(join(f.repo, "nested")), home: f.home });
+  assert.equal(table.get("how explorer").line.source, "user");
+  assert.equal(table.get("how explorer").skipped[0].line.source, "repo");
+  assert.equal(table.get("bug-fix").line.source, "repo");
+
+  const refs = (line) => line?.refs.map(({ provider, model, effort }) =>
+    `${provider}${model ? `/${model}` : ""}:${effort}`).join(", ");
+  const expected = [...table].map(([role, { line }]) => `${role}: ${refs(line) || "none"}  [${line?.source ?? "none"}]`);
+  for (const [role, { skipped }] of table) for (const { line, reason } of skipped) {
+    expected.push(`skipped ${role}: ${refs(line)} [${line.source}] ${line.path}:${line.lineNo}: ${reason}`);
+  }
+  assert.equal(f.cli([]), `${expected.join("\n")}\n`);
 });
 
 test("startup wiring checks models even when session routing is off", (t) => {
