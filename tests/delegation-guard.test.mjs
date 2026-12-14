@@ -49,10 +49,11 @@ function denied(output, kind = "lookup") {
   const reason = parsed.hookSpecificOutput?.permissionDecisionReason;
   assert.equal(typeof reason, "string");
   assert.deepEqual(parsed, { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } });
-  assert.ok(reason.includes(kind === "edit"
+  if (kind !== "agent") assert.ok(reason.includes(kind === "edit"
     ? "Delegate this edit to a subagent on the step's role in the models file (trivial edits for cleanup)"
     : "Delegate this lookup to a read-only `how explorer` seat per references/spawning.md, or read a bounded range with limit"));
   assert.ok(reason.includes("FLATPAPER_DELEGATION_GUARD=off"));
+  return reason;
 }
 
 test("subagent calls are allowed", (t) => {
@@ -97,6 +98,11 @@ for (const [command, match] of [
   ["fd x", "fd"],
   ["git grep x", "git grep"],
   ["git -C sub grep x", "git grep"],
+  ["git --no-pager grep -n x", "git grep"],
+  ["git --git-dir=x -P grep x", "git grep"],
+  ["git --git-dir .git grep x", "git grep"],
+  ["git --work-tree . grep x", "git grep"],
+  ['git -C "" grep x', "git grep"],
   ["git -c color.ui=never -C sub grep x", "git grep"],
   ["git\tgrep x", "git grep"],
   ['git "grep" x', "git grep"],
@@ -119,7 +125,6 @@ for (const [command, match] of [
   ['git -C "$(pwd)" grep x', "git grep"],
   ["grep -E '(a|b)' -r tree", "recursive grep"],
   ['grep x "$(pwd)/tree" -r', "recursive grep"],
-  ["git status; grep -n x f", "git grep"],
   ["grep -eerror.code f", "recursive grep"],
   ["grep --recursive-extra x", "recursive grep"],
   ["ls --recursive-extra", "recursive ls"],
@@ -146,6 +151,11 @@ for (const [command, match] of [
   });
 }
 for (const command of [
+  "git log --oneline | grep x",
+  "git --git-dir .git log | grep x",
+  "git status; grep -n x file",
+  'git commit -m "grep"',
+  "git -C grep status",
   "git commit -F msg.txt",
   "gh pr create --body-file b.md",
   "cat <<'EOF'\nRepair; fix the bug\nEOF",
@@ -179,6 +189,62 @@ for (const command of [
 ]) {
   test(`Bash allows ${JSON.stringify(command)}`, (t) => assert.equal(session(t).run("Bash", { command }), ""));
 }
+
+const agent = { subagent_type: "flatpaper-stack:flatpaper-agent", model: "opus", effort: "high", prompt: "Read worker.md.\nRole: bug-fix\nMake the change." };
+
+function modelFile(directory, text) {
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(join(directory, "models.md"), text);
+}
+
+for (const [name, input, reason] of [
+  ["requires a role line", { prompt: "Fix the bug. Role: bug-fix" }, /Role: <role>.*Model override: <reason>.*user named the model.*Claude-only tools/],
+  ["lists roles for an unknown role", { prompt: "Role: made up" }, /Unknown role made up.*feature, refactoring.*bug-fix/],
+  ["allows the matching model and effort", {}],
+  ["denies lower effort", { effort: "medium" }, /Role bug-fix expects model opus with effort high or above/],
+  ["denies missing effort", { effort: undefined }, /Role bug-fix expects model opus with effort high or above/],
+  ["allows higher effort", { effort: "xhigh" }],
+  ["allows a full model id", { model: "claude-opus-5-5" }],
+  ["allows an override line", { prompt: "Read worker.md.\nModel override: The user requested this model.", model: "haiku" }],
+  ["requires a reason on the override line", { prompt: "Model override: \nRole: bug-fix", model: "haiku" }, /expects model opus/],
+  ["allows a different agent type", { prompt: "Fix the bug.", subagent_type: "Explore" }],
+  ["allows feature as a role alias", { prompt: "Role: feature", model: "sonnet" }],
+  ["allows refactoring as a role alias", { prompt: "Role: refactoring", model: "sonnet" }],
+  ["allows parent with no model", { prompt: "Role: judgment and prose", model: undefined }],
+  ["denies parent with a model", { prompt: "Role: judgment and prose" }, /expects the parent model.*effort medium or above/],
+  ["allows a second ref on a panel", { prompt: "Role: arena runners", model: "sonnet" }],
+]) {
+  test(`Agent ${name}`, (t) => {
+    const s = session(t);
+    modelFile(join(s.home, ".claude/flatpaper-stack"), "bug-fix: claude/opus:high\n");
+    const output = s.run("Agent", { ...agent, ...input });
+    if (reason) assert.match(denied(output, "agent"), reason);
+    else assert.equal(output, "");
+  });
+}
+
+test("Agent checks only active flatpaper-mode sessions", (t) => {
+  assert.equal(session(t, { active: false }).run("Agent", { ...agent, prompt: "Fix the bug." }), "");
+});
+
+test("Agent denies a Codex role when installed and uses the fallback when absent", (t) => {
+  const s = session(t);
+  modelFile(join(s.home, ".claude/flatpaper-stack"), "bug-fix: codex/default:high\n");
+  assert.equal(s.run("Agent", { ...agent, model: undefined }), "");
+  const plugins = join(s.home, ".claude/plugins");
+  mkdirSync(plugins);
+  writeFileSync(join(plugins, "installed_plugins.json"), JSON.stringify({ plugins: { "model-seats@local": [], "codex@local": [] } }));
+  const reason = denied(s.run("Agent", agent), "agent");
+  assert.match(reason, /bug-fix.*Codex seat.*references\/spawning\.md.*Model override:.*Claude-only tools/);
+});
+
+test("Agent uses the repo role line over the user role line", (t) => {
+  const s = session(t);
+  modelFile(join(s.home, ".claude/flatpaper-stack"), "bug-fix: claude/opus:high\n");
+  modelFile(join(s.cwd, ".agents"), "bug-fix: claude/sonnet:high\n");
+  assert.equal(s.run("Agent", { ...agent, model: "sonnet" }), "");
+  assert.match(denied(s.run("Agent", agent), "agent"), /Role bug-fix expects model sonnet with effort high or above/);
+});
 for (const word of ["grep ", "git - "]) {
   test(`Bash decides 1 MiB of repeated ${JSON.stringify(word)} within one second`, (t) => {
     const s = session(t, { timeout: 1000 });
@@ -237,7 +303,7 @@ test("nested todo.md and new product files are denied", (t) => {
 });
 test("the hook is registered for the guarded tools", () => {
   const config = JSON.parse(readFileSync(join(root, "hooks/hooks.json"), "utf8"));
-  assert.ok(config.hooks.PreToolUse?.some((entry) => entry.matcher === "Edit|Write|NotebookEdit|Bash|Read|Grep|Glob"
+  assert.ok(config.hooks.PreToolUse?.some((entry) => entry.matcher === "Edit|Write|NotebookEdit|Bash|Read|Grep|Glob|Agent"
     && entry.hooks.some((hook) => hook.type === "command" && hook.command.includes("/hooks/delegation-guard.mjs") && hook.timeout === 5)));
 });
 test("non-UTF-8 binary files without NUL bytes are allowed", (t) => {

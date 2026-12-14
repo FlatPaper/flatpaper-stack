@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, readdirSync, existsSync, realpathSync } fr
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 const PROVIDERS = ["claude", "codex", "gemini"];
 const EFFORT_RULE = "A default written without an effort means `medium`.";
 export const SPAWNING = "skills/flatpaper-mode/references/spawning.md";
