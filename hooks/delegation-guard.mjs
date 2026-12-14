@@ -56,10 +56,11 @@ function productFile(path) {
   return ignored.status === 1;
 }
 
-const GIT_OPTIONS_WITH_ARGUMENTS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix"]);
+const GIT_OPTIONS_WITH_ARGUMENTS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--attr-source", "--config-env"]);
 
 function broadSearch(command) {
   let gitGrep = false;
+  let gitFileList = false;
   let grep = false;
   let ls = false;
   let recursiveGrep = false;
@@ -78,6 +79,7 @@ function broadSearch(command) {
         if (GIT_OPTIONS_WITH_ARGUMENTS.has(option)) next++;
         else if (!option.startsWith("-")) {
           gitGrep = option === "grep";
+          if (option === "ls-files" || option === "ls-tree") gitFileList = true;
           break;
         }
       }
@@ -91,7 +93,7 @@ function broadSearch(command) {
     if (word.startsWith("--deref")) recursiveGrep = true;
     if (word === "recurse" || word.endsWith("=recurse")) recursiveGrep = true;
   }
-  if (gitGrep) return "git grep";
+  if (gitGrep || (gitFileList && grep)) return "git grep";
   if (grep && recursiveGrep) return "recursive grep";
   if (ls && recursiveLs) return "recursive ls";
 }
@@ -99,7 +101,7 @@ function broadSearch(command) {
 function agentDenyReason({ prompt, model, effort }, table) {
   if (/^Model override: \S/m.test(prompt)) return;
   const role = /^Role: (.+)$/m.exec(prompt)?.[1].trim();
-  if (!role) return "Add Role: <role> using a role from the table, or Model override: <reason> when the user named the model or the task needs Claude-only tools";
+  if (!role) return "Add Role: <role> using a role from the table, or Model override: <reason> when the user named the model, the task needs Claude-only tools, or references/spawning.md sends the spawn to a fallback";
   const key = table.has(role) ? role : [...table.keys()].find((key) => key.split(",").some((name) => name.trim() === role));
   if (!key) return `Unknown role ${role}. Use a role from the table: ${[...table.keys()].join(", ")}`;
 
@@ -109,7 +111,7 @@ function agentDenyReason({ prompt, model, effort }, table) {
     const route = refs.some(({ provider }) => provider === "codex")
       ? "runs as a Codex seat per references/spawning.md"
       : "has no Claude or parent model in the resolved table";
-    return `Role ${key} ${route}. Add Model override: <reason> when the task needs Claude-only tools`;
+    return `Role ${key} ${route}. Add Model override: <reason> when the task needs Claude-only tools or references/spawning.md sends the spawn to a fallback`;
   }
 
   const rank = EFFORTS.indexOf(effort);

@@ -102,6 +102,12 @@ for (const [command, match] of [
   ["git --git-dir=x -P grep x", "git grep"],
   ["git --git-dir .git grep x", "git grep"],
   ["git --work-tree . grep x", "git grep"],
+  ["git --attr-source HEAD grep foo", "git grep"],
+  ["git --config-env color.ui=FOO grep foo", "git grep"],
+  ["git ls-files | xargs grep -n foo", "git grep"],
+  ["grep -n foo $(git ls-files)", "git grep"],
+  ['git ls-files -z "*.ts" | xargs -0 grep -l foo', "git grep"],
+  ["git ls-tree --name-only HEAD | xargs grep foo", "git grep"],
   ['git -C "" grep x', "git grep"],
   ["git -c color.ui=never -C sub grep x", "git grep"],
   ["git\tgrep x", "git grep"],
@@ -153,6 +159,7 @@ for (const [command, match] of [
 for (const command of [
   "git log --oneline | grep x",
   "git --git-dir .git log | grep x",
+  "git diff | grep -c x",
   "git status; grep -n x file",
   'git commit -m "grep"',
   "git -C grep status",
@@ -198,7 +205,7 @@ function modelFile(directory, text) {
 }
 
 for (const [name, input, reason] of [
-  ["requires a role line", { prompt: "Fix the bug. Role: bug-fix" }, /Role: <role>.*Model override: <reason>.*user named the model.*Claude-only tools/],
+  ["requires a role line", { prompt: "Fix the bug. Role: bug-fix" }, /Role: <role>.*Model override: <reason>.*user named the model.*Claude-only tools, or references\/spawning\.md sends the spawn to a fallback/],
   ["lists roles for an unknown role", { prompt: "Role: made up" }, /Unknown role made up.*feature, refactoring.*bug-fix/],
   ["allows the matching model and effort", {}],
   ["denies lower effort", { effort: "medium" }, /Role bug-fix expects model opus with effort high or above/],
@@ -235,7 +242,14 @@ test("Agent denies a Codex role when installed and uses the fallback when absent
   mkdirSync(plugins);
   writeFileSync(join(plugins, "installed_plugins.json"), JSON.stringify({ plugins: { "model-seats@local": [], "codex@local": [] } }));
   const reason = denied(s.run("Agent", agent), "agent");
-  assert.match(reason, /bug-fix.*Codex seat.*references\/spawning\.md.*Model override:.*Claude-only tools/);
+  assert.match(reason, /bug-fix.*Codex seat.*references\/spawning\.md.*Model override:.*Claude-only tools or references\/spawning\.md sends the spawn to a fallback/);
+});
+
+test("Agent requires an override when the role resolves to none", (t) => {
+  const s = session(t);
+  const input = { ...agent, model: undefined, prompt: "Role: arena cross-judge pool" };
+  assert.match(denied(s.run("Agent", input), "agent"), /Role arena cross-judge pool has no Claude or parent model/);
+  assert.equal(s.run("Agent", { ...input, prompt: `${input.prompt}\nModel override: Use parent per references/spawning.md.` }), "");
 });
 
 test("Agent uses the repo role line over the user role line", (t) => {
