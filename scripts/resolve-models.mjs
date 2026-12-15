@@ -45,10 +45,21 @@ function readJSON(path) {
   catch { return null; }
 }
 
+function configuredCatalogPath(home) {
+  let config;
+  try { config = readFileSync(join(home, ".codex/config.toml"), "utf8"); }
+  catch { return null; }
+  const topLevel = config.split(/^\s*\[/m)[0];
+  const path = topLevel.match(/^\s*model_catalog_json\s*=\s*"([^"]+)"/m)?.[1];
+  return path?.startsWith("~/") ? join(home, path.slice(2)) : path ?? null;
+}
+
 export function readInstalled(home) {
   const plugins = new Set(Object.keys(readJSON(join(home, ".claude/plugins/installed_plugins.json"))?.plugins ?? {}));
-  const cache = readJSON(join(home, ".codex/models_cache.json"));
-  const codexModels = Array.isArray(cache?.models) ? new Map(cache.models
+  const catalogPath = configuredCatalogPath(home);
+  const sources = [readJSON(join(home, ".codex/models_cache.json")), catalogPath && readJSON(catalogPath)]
+    .filter((source) => Array.isArray(source?.models));
+  const codexModels = sources.length ? new Map(sources.flatMap((source) => source.models)
     .filter((m) => typeof m?.slug === "string")
     .map((m) => [m.slug, new Set((Array.isArray(m.supported_reasoning_levels) ? m.supported_reasoning_levels : []).map((l) => l?.effort))])) : null;
   return { plugins, codexModels };

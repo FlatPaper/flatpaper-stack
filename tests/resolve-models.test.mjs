@@ -140,6 +140,17 @@ test("readInstalled reads plugin keys and supported efforts", (t) => {
   assert.deepEqual(readInstalled(f.home), installed);
 });
 
+test("readInstalled adds models from the catalog that Codex's config names", (t) => {
+  const f = fixture(t);
+  const catalogPath = join(f.home, "router-models.json");
+  f.put(join(f.home, ".codex/models_cache.json"), JSON.stringify({ models: [{ slug: "known", supported_reasoning_levels: [{ effort: "medium" }] }] }));
+  f.put(catalogPath, JSON.stringify({ models: [{ slug: "gemini-4-neon", supported_reasoning_levels: [{ effort: "high" }] }] }));
+  f.put(join(f.home, ".codex/config.toml"), `model = "x"\nmodel_catalog_json = "${catalogPath}"\n\n[section]\nmodel_catalog_json = "/ignored.json"\n`);
+  const detected = readInstalled(f.home);
+  assert.deepEqual([...detected.codexModels.keys()].sort(), ["gemini-4-neon", "known"]);
+  assert.deepEqual(check(catalog, [layer("how explorer: codex/gemini-4-neon:high")], { ...detected, plugins: installed.plugins }), []);
+});
+
 test("missing, unreadable, invalid and malformed caches silently skip model checks", (t) => {
   const f = fixture(t);
   f.put(join(f.home, ".claude/plugins/installed_plugins.json"), JSON.stringify({ plugins: { "model-seats@local": [], "codex@official": [] } }));
