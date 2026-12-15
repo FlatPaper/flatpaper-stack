@@ -25,7 +25,7 @@ A role that checks other agents' work lists its reviewers in order of preference
 2. If there is none, take the first available entry from an author family, preferring a model that did not write the work. With no such entry in the list, use `parent`. Report it as a same-family review and name the model.
 3. The reviewer is always a fresh subagent. A review by the agent that wrote the work never counts.
 
-The `pr critical reviewer`, `pr deep reviewer`, and `pr triage reviewer` roles take the model their line names. Steps 1 and 2 do not apply to them. Step 3 still applies, so each review uses a fresh subagent and never the author. Other reviewer roles keep the cross-family rule.
+The `pr critical reviewer`, `pr deep reviewer`, and `pr triage reviewer` roles list models in order of preference and skip the family rule. Steps 1 and 2 do not apply to them. Take the first entry whose model wrote none of the work under review. If every entry's model wrote some of it, take the first entry and report a same-model review that names the model. Step 3 still applies, so each review uses a fresh subagent and never the author. Other reviewer roles keep the cross-family rule.
 
 A model the user names (`sonnet`, `opus`, `haiku`, `fable`, or a Codex model) wins over all of this.
 
