@@ -123,7 +123,7 @@ test("architect no longer restates the implicit effort", () => {
   assert.ok(!read(repo, SPAWNING).includes("which means `high`"), "hardest tasks exception now comes from its default");
 });
 
-test("PR review tiers name roles and keep single model defaults in the template", () => {
+test("PR review tiers are pools that default to one model in the template", () => {
   const mode = read(repo, MODE);
   const fence = templateFence(read(repo, SETUP));
   for (const [role, value] of [
@@ -132,7 +132,7 @@ test("PR review tiers name roles and keep single model defaults in the template"
     ["pr triage reviewer", "claude/sonnet:medium"],
   ]) {
     const entry = catalog.roles.find((r) => r.role === role);
-    assert.equal(entry.kind, "single");
+    assert.equal(entry.kind, "pool");
     assert.deepEqual(entry.default, [value]);
     assert.ok(mode.includes(`the \`${role}\` role`));
     assert.ok(fence.includes(`${role}: ${value}`));

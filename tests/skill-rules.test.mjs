@@ -52,6 +52,11 @@ const rules = [
     phrase: "Steps 1 and 2 do not apply to them.",
   },
   {
+    source: "PR reviewers skip a model that wrote the work",
+    file: "skills/flatpaper-mode/references/spawning.md",
+    phrase: "Take the first entry whose model wrote none of the work under review.",
+  },
+  {
     source: "PR3b Codex seats load the owning plugin skill",
     file: "skills/flatpaper-mode/references/spawning.md",
     phrase: "Load its `seat` skill and follow it.",
