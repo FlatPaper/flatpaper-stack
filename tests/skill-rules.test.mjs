@@ -274,7 +274,7 @@ const rules = [
   {
     source: "PR3b custom agent exceptions stay in flatpaper policy",
     file: "skills/flatpaper-mode/references/spawning.md",
-    phrase: "These exceptions include `arena`, `interrogate`, `architect`, `swarm`, `reflect`, and `thermos`.",
+    phrase: "These exceptions include `arena`, `interrogate`, `architect`, `swarm`, and `reflect`.",
   },
   {
     source: "#21 shipping uses gh and never requires Graphite",
@@ -411,13 +411,10 @@ test("Claude and Codex flatpaper agents keep the same required skill paths", () 
   }
 });
 
-test("every flatpaper agent outside the custom-skill exceptions has a Codex prompt", () => {
-  const exceptions = new Set([
-    "thermo-nuclear-review-subagent.md",
-    "thermo-nuclear-code-quality-review-subagent.md",
-  ]);
-  const agents = readdirSync(join(repo, "agents")).filter((file) => file.endsWith(".md") && !exceptions.has(file));
+test("every flatpaper agent has a Codex prompt", () => {
+  const agents = readdirSync(join(repo, "agents")).filter((file) => file.endsWith(".md"));
   assert.ok(agents.includes("comment-sicko.md"));
+  assert.ok(agents.includes("thermo-nuclear-review-subagent.md"));
   assert.ok(agents.includes("flatpaper-agent.md"));
   for (const agent of agents) {
     assert.ok(existsSync(join(repo, "skills/flatpaper-mode/codex-agents", agent)), `${agent} has a Codex prompt`);

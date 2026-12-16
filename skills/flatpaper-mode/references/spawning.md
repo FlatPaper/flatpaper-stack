@@ -35,7 +35,7 @@ A `codex/*` value runs as a Codex seat through the model-seats plugin. Load its 
 
 - Pass `read-only` for every seat whose Claude spawn would use `subagent_type: Explore`.
 - When the Claude spawn would use `subagent_type: "flatpaper-stack:<name>"`, pass `--agent <plugin>/skills/flatpaper-mode/codex-agents/<name>.md`. Here `<plugin>` is flatpaper-stack's absolute plugin path.
-- Panel reviewers, judges, and workers whose skill sets its own agent type pass no `--agent`. These exceptions include `arena`, `interrogate`, `architect`, `swarm`, `reflect`, and `thermos`.
+- Panel reviewers, judges, and workers whose skill sets its own agent type pass no `--agent`. These exceptions include `arena`, `interrogate`, `architect`, `swarm`, and `reflect`.
 - Start every Codex brief with `Read <path>/worker.md before anything else.`, just like an Agent kickoff. Here `<path>` is the absolute path to flatpaper-stack's `skills/flatpaper-mode` folder. The model-seats runner adds no preamble.
 - When more than one seat has finished, read all their output files in one Bash call.
 
