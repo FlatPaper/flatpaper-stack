@@ -54,7 +54,7 @@ Set up my Claude Code to match FlatPaper's agent setup with flatpaper-stack. Cla
    pr deep reviewer: claude/opus:high
    pr triage reviewer: claude/haiku:medium
    thermos reviewers: claude/opus:high
-   comment sicko: claude/haiku:medium
+   comment sicko: claude/sonnet:medium
    how explorer: claude/sonnet:medium
    how explainer: claude/sonnet:medium
    history explorers: claude/haiku:medium
@@ -82,7 +82,7 @@ Set up my Claude Code to match FlatPaper's agent setup with flatpaper-stack. Cla
    pr critical reviewer: claude/opus:high, codex/gpt-6.2-sol:high
    pr deep reviewer: claude/opus:high, codex/gpt-6.2-sol:high
    pr triage reviewer: codex/gpt-6.1-terra:medium, claude/sonnet:medium
-   comment sicko: claude/haiku:medium
+   comment sicko: codex/gpt-6.1-terra:medium
    thermos reviewers: claude/opus:high
    how explorer: codex/gpt-6-luna:medium
    how explainer: codex/gpt-6.2-sol:medium
