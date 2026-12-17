@@ -81,7 +81,7 @@ Set up my Claude Code to match FlatPaper's agent setup with flatpaper-stack. Cla
    hardest tasks: codex/gpt-6.3-astra:high
    pr critical reviewer: claude/opus:high
    pr deep reviewer: claude/opus:high
-   pr triage reviewer: claude/sonnet:medium
+   pr triage reviewer: codex/gpt-6.1-terra:medium, claude/sonnet:medium
    comment sicko: claude/haiku:medium
    thermos reviewers: claude/opus:high
    how explorer: codex/gpt-6-luna:medium
