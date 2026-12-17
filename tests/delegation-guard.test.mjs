@@ -118,7 +118,11 @@ for (const [command, match] of [
   ["grep -R x src", "recursive grep"],
   ["grep --recursive x .", "recursive grep"],
   ["cd a && grep -rn x .", "recursive grep"],
+  ["xargs grep -r x", "recursive grep"],
+  ["sudo grep -r x .", "recursive grep"],
+  ["env LC_ALL=C grep -rn x .", "recursive grep"],
   ['echo "$(grep -r x .)"', "recursive grep"],
+  ["`grep -r x .`", "recursive grep"],
   ["grep -R x .", "recursive grep"],
   ["grep -Rl x .", "recursive grep"],
   ["grep -refoo.bar .", "recursive grep"],
@@ -156,11 +160,14 @@ for (const [command, match] of [
   ["echo hi && \\\nfind .", "find"],
 ]) {
   test(`Bash denies ${JSON.stringify(command)} with a match and workaround`, (t) => {
-    const output = session(t).run("Bash", { command });
-    denied(output);
-    const reason = JSON.parse(output).hookSpecificOutput.permissionDecisionReason;
+    const reason = denied(session(t).run("Bash", { command }));
     assert.ok(reason.startsWith(`Matched ${match}.`), reason);
-    assert.ok(reason.includes("The guard matches words anywhere in the command. If the word is in a commit message or PR body, write the text to a file and pass it with `git commit -F <file>` or `--body-file <file>`. To search one file, use the Grep tool with that file's path. If two commands in one line tripped this, run them as separate Bash calls."), reason);
+    if (match === "recursive grep" || match === "recursive ls") {
+      assert.ok(reason.includes("The recursive flag is one of the matched command's own arguments. To search one file, use the Grep tool with that file's path."), reason);
+      assert.doesNotMatch(reason, /matches words anywhere|commit message or PR body|separate Bash calls/);
+    } else {
+      assert.ok(reason.includes("The guard matches words anywhere in the command. If the word is in a commit message or PR body, write the text to a file and pass it with `git commit -F <file>` or `--body-file <file>`. To search one file, use the Grep tool with that file's path. If two commands in one line tripped this, run them as separate Bash calls."), reason);
+    }
   });
 }
 for (const command of [
@@ -185,6 +192,7 @@ for (const command of [
   "gh pr create --body-file b.md",
   "cat <<'EOF'\nRepair; fix the bug\nEOF",
   "grep -n x f",
+  "bash -c 'grep -rn x .'",
   "git diff --find-renames",
   "git log --find-copies",
   "curl https://example.com/path?q=value",

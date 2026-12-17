@@ -221,7 +221,13 @@ function main() {
     if (productFile(targetPath(input.cwd, tool.file_path ?? tool.notebook_path))) reason = EDIT_REASON;
   } else if (input.tool_name === "Bash") {
     const match = broadSearch(tool.command);
-    if (match) reason = `Matched ${match}. ${LOOKUP_REASON}. The guard matches words anywhere in the command. If the word is in a commit message or PR body, write the text to a file and pass it with \`git commit -F <file>\` or \`--body-file <file>\`. To search one file, use the Grep tool with that file's path. If two commands in one line tripped this, run them as separate Bash calls`;
+    if (match) {
+      const oneFile = "To search one file, use the Grep tool with that file's path";
+      const guidance = match === "recursive grep" || match === "recursive ls"
+        ? `The recursive flag is one of the matched command's own arguments. ${oneFile}`
+        : `The guard matches words anywhere in the command. If the word is in a commit message or PR body, write the text to a file and pass it with \`git commit -F <file>\` or \`--body-file <file>\`. ${oneFile}. If two commands in one line tripped this, run them as separate Bash calls`;
+      reason = `Matched ${match}. ${LOOKUP_REASON}. ${guidance}`;
+    }
   } else if (input.tool_name === "Read") {
     if (largeRead(targetPath(input.cwd, tool.file_path), tool)) reason = LOOKUP_REASON;
   } else if (input.tool_name === "Grep") {
