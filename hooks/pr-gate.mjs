@@ -1,4 +1,5 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
+import { modeActive } from "./mode-scan.mjs";
 
 const requiredPasses = ["deslop", "no-comments", "technical-writing", "unslop"].map((name) => ({
   name,
@@ -8,8 +9,7 @@ const requiredPasses = ["deslop", "no-comments", "technical-writing", "unslop"].
 }));
 
 function createsPr(command) {
-  const unquoted = command.replace(/"(?:\\[\s\S]|[^"\\])*"|'[^']*'|\\[^\n]/g, "\0");
-  return /(?:^|[\n;&|(])[ \t]*gh[ \t]+pr[ \t]+create(?=$|[\s;&|()<>])/.test(unquoted);
+  return /(?:^|[^\w.-])gh\s+pr\s+(?:create|new)(?=$|[^\w-])/.test(command);
 }
 
 function missingPasses(transcript) {
@@ -54,9 +54,10 @@ function main() {
   let transcript;
   try {
     const input = JSON.parse(readFileSync(0, "utf8"));
+    if (input?.agent_id != null) return;
     const command = input?.tool_input?.command;
     if (input?.tool_name !== "Bash" || typeof command !== "string" || !createsPr(command)) return;
-    if (typeof input.transcript_path !== "string") return;
+    if (typeof input.transcript_path !== "string" || !modeActive(input, { cache: false })) return;
     const fd = openSync(input.transcript_path, constants.O_RDONLY | constants.O_NONBLOCK);
     try {
       if (!fstatSync(fd).isFile()) return;

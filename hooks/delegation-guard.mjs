@@ -1,32 +1,15 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { closeSync, existsSync, openSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { loadModelTable } from "../scripts/resolve-models.mjs";
 import { EFFORTS } from "../scripts/stamp-models.mjs";
-import { advanceModeScan } from "./mode-scan.mjs";
+import { modeActive } from "./mode-scan.mjs";
 
 const EDIT_REASON = "Delegate this edit to a subagent on the step's role in the models file (trivial edits for cleanup)";
 const LOOKUP_REASON = "Delegate this lookup to a read-only `how explorer` seat per references/spawning.md, or read a bounded range with limit";
 const MEDIA = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".tif", ".tiff", ".avif", ".pdf"]);
-
-function modeActive(input) {
-  const key = createHash("sha256").update(input.session_id).digest("hex");
-  const dir = join(tmpdir(), "flatpaper-stack", "delegation");
-  const file = join(dir, `${key}.json`);
-  let state = {};
-  if (existsSync(file)) {
-    if (!statSync(file).isFile()) return false;
-    state = JSON.parse(readFileSync(file, "utf8"));
-  }
-  if (state.transcript !== input.transcript_path) state = { transcript: input.transcript_path };
-  const active = advanceModeScan(input.transcript_path, state);
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(file, JSON.stringify(state));
-  return active;
-}
 
 function targetPath(cwd, path) {
   let existing = resolve(cwd, path);
