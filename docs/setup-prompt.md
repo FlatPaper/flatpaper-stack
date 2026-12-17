@@ -79,8 +79,8 @@ Set up my Claude Code to match FlatPaper's agent setup with flatpaper-stack. Cla
    trivial edits: claude/haiku:medium
    judgment and prose: claude/opus:medium
    hardest tasks: codex/gpt-6.3-astra:high
-   pr critical reviewer: claude/opus:high
-   pr deep reviewer: claude/opus:high
+   pr critical reviewer: claude/opus:high, codex/gpt-6.2-sol:high
+   pr deep reviewer: claude/opus:high, codex/gpt-6.2-sol:high
    pr triage reviewer: codex/gpt-6.1-terra:medium, claude/sonnet:medium
    comment sicko: claude/haiku:medium
    thermos reviewers: claude/opus:high
@@ -88,11 +88,11 @@ Set up my Claude Code to match FlatPaper's agent setup with flatpaper-stack. Cla
    how explainer: codex/gpt-6.2-sol:medium
    history explorers: codex/gpt-6-luna:medium
    trail reviewer: claude/opus:medium, codex/gpt-6.2-sol:medium
-   arena runners: codex/gpt-6.2-sol:high, codex/gpt-6.3-astra:high
+   arena runners: codex/gpt-6.2-sol:high, claude/sonnet:high
    arena cross-judge pool: claude/fable:medium
    swarm workers: codex/gpt-6.1-terra:medium
    swarm hard workers: codex/gpt-6.2-sol:high
-   interrogate reviewers: claude/opus:medium, codex/gpt-6.2-sol:high
+   interrogate reviewers: claude/opus:high, codex/gpt-6.2-sol:high
    ```
 7. Tell me to start a fresh Claude Code session. Its start-up hook should print "Resolved flatpaper-stack models" with the lines above. **claude-codex only**: then use the `model-seats:seat` skill to run a read-only Codex seat on `gpt-6.2-sol` that replies "OK", and confirm it appears in the model-seats pane (`/model-seats` opens it).
 
