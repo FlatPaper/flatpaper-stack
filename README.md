@@ -44,6 +44,8 @@ claude plugin marketplace add ~/flatpaper-stack
 claude plugin install flatpaper-stack@flatpaper-stack --scope user
 ```
 
+To set up flatpaper-stack, Codex and a model preset in one go, paste the prompt in [`docs/setup-prompt.md`](docs/setup-prompt.md) into Claude Code.
+
 Optional: run `/flatpaper-stack:setup-flatpaper-stack` once to pick a model for each role. Without it, skills use the defaults in [`models.json`](models.json).
 
 To add Codex models, install the [model-seats plugin](https://github.com/FlatPaper/model-seats) and its Codex companion. Flatpaper-stack ships no Codex runtime. The model-seats `seat` skill documents how to run seats and configure their sandbox and browser access.
