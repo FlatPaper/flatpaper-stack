@@ -100,8 +100,8 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 - a word is `find`, `rg`, or `fd`;
 - `git` has `grep` as its subcommand, or has `ls-files` or `ls-tree` as its subcommand and `grep` appears anywhere in the command. The guard skips `-C`, `-c`, `--git-dir`, `--work-tree`, `--namespace`, `--super-prefix`, `--attr-source`, and `--config-env` with the word after each option. It skips other words that start with `-` on their own.
-- `grep` appears with a single-dash flag whose leading letters and digits contain `r` or `R`, a flag starting with `--rec` or `--deref`, or a word equal to `recurse` or ending in `=recurse`;
-- `ls` appears with a single-dash flag whose leading letters and digits contain `R`, or a flag starting with `--rec`.
+- one of `grep`'s own arguments is a single-dash flag whose leading letters and digits contain `r` or `R`, a flag starting with `--rec` or `--deref`, or a word equal to `recurse` or ending in `=recurse`;
+- one of `ls`'s own arguments is a single-dash flag whose leading letters and digits contain `R` or a flag starting with `--rec`.
 
 Some commands that do not search are denied, and the denial explains how to delegate, read one file, pass message text through a file, or split commands into separate Bash calls. It also blocks unbounded `Read` calls on text files over 300 lines. The hook does not enforce shell writes or reads through `cat` or `sed -n`. The delegation rules still apply to those operations. A human turns the hook off by starting Claude Code with `FLATPAPER_DELEGATION_GUARD=off` or setting it in the settings `env`.
 

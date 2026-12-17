@@ -58,13 +58,70 @@ function productFile(path) {
 
 const GIT_OPTIONS_WITH_ARGUMENTS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--attr-source", "--config-env"]);
 
+function recursiveSearch(command) {
+  const frames = [];
+  let frame = { end: "", quote: "", word: "", search: "" };
+  let recursiveLs = false;
+
+  const finishWord = () => {
+    const { word, search } = frame;
+    frame.word = "";
+    if (!search) {
+      const name = basename(word);
+      if (name === "grep" || name === "ls") frame.search = name;
+      return false;
+    }
+    const options = /^-[a-zA-Z0-9]*/.exec(word)?.[0] ?? "";
+    const recursive = options.includes("R") || word.startsWith("--rec");
+    if (search === "ls") {
+      recursiveLs ||= recursive;
+      return false;
+    }
+    return recursive || options.includes("r") || word.startsWith("--deref")
+      || word === "recurse" || word.endsWith("=recurse");
+  };
+
+  for (let index = 0; index < command.length; index++) {
+    const char = command[index];
+    const next = command[index + 1];
+    if (frame.quote === "'") {
+      if (char === "'") frame.quote = "";
+      else frame.word += char;
+    } else if (char === "\\" && next !== undefined && (!frame.quote || '$`"\\\n'.includes(next))) {
+      if (next !== "\n") frame.word += next;
+      index++;
+    } else if (!frame.quote && char === frame.end) {
+      if (finishWord()) return "recursive grep";
+      frame = frames.pop();
+    } else if (char === "`" || (char === "$" && next === "(")) {
+      frame.word += "$";
+      frames.push(frame);
+      frame = { end: char === "`" ? "`" : ")", quote: "", word: "", search: "" };
+      if (char === "$") index++;
+    } else if (frame.quote) {
+      if (char === frame.quote) frame.quote = "";
+      else frame.word += char;
+    } else if (char === "'" || char === '"') {
+      frame.quote = char;
+    } else if (/\s/.test(char) || "|&;()<>".includes(char)) {
+      if (finishWord()) return "recursive grep";
+      if ("|&;()\n".includes(char)) frame.search = "";
+      if (char === "(") {
+        frames.push(frame);
+        frame = { end: ")", quote: "", word: "", search: "" };
+      }
+    } else {
+      frame.word += char;
+    }
+  }
+  if (finishWord()) return "recursive grep";
+  if (recursiveLs) return "recursive ls";
+}
+
 function broadSearch(command) {
   let gitGrep = false;
   let gitFileList = false;
   let grep = false;
-  let ls = false;
-  let recursiveGrep = false;
-  let recursiveLs = false;
   const words = [];
   for (const token of command.split(/[\s;|&()<>`$]+/)) {
     const word = token.replace(/['"\\]/g, "");
@@ -85,17 +142,9 @@ function broadSearch(command) {
       }
     }
     if (name === "grep") grep = true;
-    if (name === "ls") ls = true;
-    const options = /^-[a-zA-Z0-9]*/.exec(word)?.[0] ?? "";
-    if (options.includes("r") || options.includes("R")) recursiveGrep = true;
-    if (options.includes("R")) recursiveLs = true;
-    if (word.startsWith("--rec")) recursiveGrep = recursiveLs = true;
-    if (word.startsWith("--deref")) recursiveGrep = true;
-    if (word === "recurse" || word.endsWith("=recurse")) recursiveGrep = true;
   }
   if (gitGrep || (gitFileList && grep)) return "git grep";
-  if (grep && recursiveGrep) return "recursive grep";
-  if (ls && recursiveLs) return "recursive ls";
+  return recursiveSearch(command);
 }
 
 function agentDenyReason({ prompt, model, effort }, table) {
