@@ -1,4 +1,7 @@
-import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const MODE_SKILL = "flatpaper-stack:flatpaper-mode";
 
@@ -35,3 +38,19 @@ export function advanceModeScan(path, state) {
   return state.usedMode;
 }
 
+export function modeActive(input, { cache = true } = {}) {
+  if (!cache) return advanceModeScan(input.transcript_path, {});
+  const key = createHash("sha256").update(input.session_id).digest("hex");
+  const dir = join(tmpdir(), "flatpaper-stack", "delegation");
+  const file = join(dir, `${key}.json`);
+  let state = {};
+  if (existsSync(file)) {
+    if (!statSync(file).isFile()) return false;
+    state = JSON.parse(readFileSync(file, "utf8"));
+  }
+  if (state.transcript !== input.transcript_path) state = { transcript: input.transcript_path };
+  const active = advanceModeScan(input.transcript_path, state);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(file, JSON.stringify(state));
+  return active;
+}

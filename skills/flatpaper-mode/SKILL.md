@@ -26,6 +26,7 @@ The remaining triggers live only here:
 - Persistent state → applies to any change that adds or changes a database table or column, a stored document field, a persisted file format, or a key in a durable store. Before shaping the change, a read-only `how explorer` seat lists every place that already holds state for the same entity. The plan names the one owner and extends it, per **Model the Domain**. A new table or store needs one sentence on why no existing owner fits. This trigger does not yield to Feature's **Short path** or Bug fix's **Focused-fix exception**.
 - Prose, your reply included → **unslop**. Docs, PR descriptions, commit messages → **technical-writing**.
 - Before commit → `/flatpaper-stack:deslop`. Before review → **no-comments**.
+- While flatpaper-mode is on, a hook blocks `gh pr create` and `gh pr new` in the main session until you run `deslop`, `no-comments`, `technical-writing`, and `unslop`. Set `FLATPAPER_PR_GATE=off` to disable the hook.
 - Shipping UI / IDE / CLI → `control-ui` or `control-cli`, both bundled with this plugin.
 - A number you measured → **benchmark-checklist**.
 - PR status → the **Babysit** playbook. Landing a green stack → the **Shipping** playbook.
