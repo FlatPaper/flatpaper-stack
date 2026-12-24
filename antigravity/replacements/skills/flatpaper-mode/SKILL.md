@@ -40,6 +40,8 @@ The remaining triggers live only here:
 
 {{source:## Autonomy}}
 
+**Publishing needs a yes.** Push, open or merge a PR, upload, or publish only when the user asked for it or said yes, or when a project rule allows it. **Just do it** and the session overrides do not cover these actions. A yes covers only what it names. A request to fix CI on a PR covers pushes to that PR's own branch, not a merge or another branch. Without a yes, finish the work locally and say what is ready. A subagent cannot ask, so its brief says which of these actions it may take.
+
 ## Subagents
 
 **Match delegation to the job.** Every subagent spends the user's quota. Playbooks say "delegate" for work that needs it. Decide with this table before you spawn:

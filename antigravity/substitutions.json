@@ -745,6 +745,84 @@
       "rationale": "killing a subagent deletes its worktree, so its work is saved first"
     },
     {
+      "pattern": "4. Push, re-check the PR check set, and repeat until green.",
+      "files": "^skills/fix-ci/SKILL\\.md$",
+      "replacement": "4. Push to the PR's own branch, re-check the PR check set, and repeat until green. The user's request to fix CI on this PR is the yes for these pushes. Without that request, another yes, or a project rule that allows the push, stop after step 3 and ask. Never push to another branch.",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
+      "pattern": "- Do not push or tag during conflict resolution.",
+      "files": "^skills/fix-merge-conflicts/SKILL\\.md$",
+      "replacement": "- Do not push or tag during conflict resolution. Push the result only when the user asked for it or a project rule allows it.",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
+      "pattern": "4. Propose a plan before rewriting history or force-pushing.",
+      "files": "^skills/make-pr-easy-to-review/SKILL\\.md$",
+      "replacement": "4. Propose a plan and get a yes before rewriting history or pushing. The user's request to tidy the PR covers edits to its description and review notes. It does not cover a push, unless a project rule allows one.",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
+      "pattern": "Babysitting never authorizes merging.",
+      "files": "^skills/flatpaper-mode/playbooks/babysit\\.md$",
+      "replacement": "Babysitting never authorizes merging.\n- The user's request to babysit a PR, or to get it green, is the yes for pushes to that PR's own branch and for replies on its threads. A question about a PR's status is not. Answer it in `check` mode, which pushes and posts nothing.",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
+      "pattern": "land only the verified run from the root, then keep your hands off the stack.**",
+      "files": "^skills/flatpaper-mode/playbooks/shipping\\.md$",
+      "replacement": "land only the verified run from the root, then keep your hands off the stack.** Start only when the user asked you to land these PRs, or a project rule allows it. That yes covers the merges, base changes, and pushes in step 4, for the PRs it names.",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
+      "pattern": "A request to state the plan is not a go.",
+      "files": "^skills/flatpaper-mode/playbooks/autopilot-full\\.md$",
+      "replacement": "A request to state the plan is not a go. The go is the yes for pushes, PRs, and merges on the queue's items. Without it, nobody pushes. State in each owner's brief what the go covers, because an owner may do only what its brief allows.",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
+      "pattern": "Run the Autopilot-full playbook, but do not merge.",
+      "files": "^skills/flatpaper-mode/playbooks/autopilot-stack\\.md$",
+      "replacement": "Run the Autopilot-full playbook, but do not merge. The operator's go here covers pushes and PRs, and never a merge. State that in each owner's brief.",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
+      "pattern": "Put out-of-band fixes in their own PR.",
+      "files": "^skills/flatpaper-mode/playbooks/autonomous-run\\.md$",
+      "replacement": "Put out-of-band fixes on their own branch, and open a PR for them only when the user or a project rule allows it.",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
+      "pattern": "Surface only irreversible actions,",
+      "files": "^skills/flatpaper-mode/playbooks/autonomous-run\\.md$",
+      "replacement": "Surface only irreversible actions, a push, PR, merge, upload, or publish that neither the user nor a project rule allows,",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
+      "pattern": "Invoked at the end of every other playbook.",
+      "files": "^skills/flatpaper-mode/playbooks/opening-a-pr\\.md$",
+      "replacement": "Invoked at the end of every other playbook. Push and open the PR only when the user asked for one or said yes, or a project rule allows it. Otherwise stop after the commits, and report the branch and the PR text that are ready.",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
+      "pattern": "Stop only for a deploy,",
+      "files": "^skills/flatpaper-mode/worker\\.md$",
+      "replacement": "Stop only for a push, PR, merge, upload, or publish that neither your kickoff nor a project rule allows, a deploy,",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
+      "pattern": "- Open every PR ready for review, never as a draft.",
+      "files": "^skills/flatpaper-mode/worker\\.md$",
+      "replacement": "- When you may open a PR, open it ready for review, never as a draft.",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
+      "pattern": "still require confirmation.",
+      "files": "^skills/principle-never-block-on-the-human/SKILL\\.md$",
+      "replacement": "still require confirmation. So does a push, PR, merge, upload, or publish that neither the user nor a project rule has allowed.",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
       "regex": "\\(user-only, so read (?:and follow )?(`[^`]+`)\\)",
       "replacement": "($1)",
       "rationale": "skills are opened by path here"
