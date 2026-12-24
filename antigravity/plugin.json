@@ -1,0 +1,6 @@
+{
+  "displayName": "Flatpaper stack",
+  "description": "FlatPaper's agent workflow for Antigravity: checkable goals, proof over claims, proportionate subagents, and a decision trail you can audit.",
+  "repository": "https://github.com/FlatPaper/flatpaper-stack",
+  "keywords": ["workflow", "code-review", "verification", "writing"]
+}

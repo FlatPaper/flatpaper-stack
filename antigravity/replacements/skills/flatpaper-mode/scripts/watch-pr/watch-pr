@@ -1,0 +1,19 @@
+#!/bin/sh
+# The first run installs a dependency beside the scripts, and an installed
+# plugin folder is read-only, so run from a copy keyed by the scripts' content.
+set -eu
+src=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+command -v bun >/dev/null || { echo "watch-pr needs Bun: https://bun.sh" >&2; exit 127; }
+key=$(cd "$src" && cat package.json bun.lock bootstrap.ts watch-pr/*.ts | cksum | cut -d' ' -f1)
+tools="$HOME/.gemini/flatpaper-stack/tools"
+copy="$tools/watch-pr-$key"
+if [ ! -d "$copy" ]; then
+	mkdir -p "$tools"
+	draft=$(mktemp -d "$tools/draft.XXXXXX")
+	cp "$src/package.json" "$src/bun.lock" "$src/bootstrap.ts" "$draft/"
+	mkdir "$draft/watch-pr"
+	cp "$src"/watch-pr/*.ts "$draft/watch-pr/"
+	chmod -R u+w "$draft"
+	mv "$draft" "$copy" 2>/dev/null || rm -rf "$draft"
+fi
+exec bun "$copy/watch-pr/main.ts" "$@"

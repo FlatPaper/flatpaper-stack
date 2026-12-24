@@ -1,0 +1,871 @@
+{
+  "rules": [
+    {
+      "pattern": "name: comment-sicko\ndescription: A deranged comment-hater that savors deletion and condemns workaround code.\n",
+      "files": "^agents/comment-sicko\\.md$",
+      "replacement": "name: comment-sicko\ndescription: A deranged comment-hater that savors deletion and condemns workaround code. Used by the no-comments skill.\nsubagent: true\nmainAgent: false\nmodel: inherit\ntools: [read_file, edit_file, run_command, send_message]\n",
+      "rationale": "agent frontmatter; the tool list is kept to names the docs use"
+    },
+    {
+      "pattern": " It is user-only, so I never invoke it.",
+      "files": "^agents/comment-sicko\\.md$",
+      "replacement": "",
+      "rationale": "skills are opened by path here"
+    },
+    {
+      "regex": "Invoked through the `Agent` tool after a parent gathers diff and file contents. Loads rubric from the thermo-nuclear-code-quality-review skill in this plugin.\\n",
+      "files": "^agents/thermo-nuclear-code",
+      "replacement": "Started by the thermos skill after it gathers the diff and file contents.\nsubagent: true\nmainAgent: false\nmodel: inherit\ntools: [read_file, run_command, search_web, send_message]\n",
+      "rationale": "agent frontmatter"
+    },
+    {
+      "regex": "Invoked through the `Agent` tool after a parent gathers diff and file contents. Loads rubric from the thermo-nuclear-review skill in this plugin.\\n",
+      "files": "^agents/thermo-nuclear-review",
+      "replacement": "Started by the thermos skill after it gathers the diff and file contents.\nsubagent: true\nmainAgent: false\nmodel: inherit\ntools: [read_file, run_command, search_web, send_message]\n",
+      "rationale": "agent frontmatter"
+    },
+    {
+      "pattern": "You are an **`Agent` subagent**. The parent agent already",
+      "files": "^agents/thermo-",
+      "replacement": "You are a **subagent**. Change no files. The parent agent already",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
+    },
+    {
+      "pattern": "in full, without invoking the skill, since it is user-only, and",
+      "files": "^agents/thermo-",
+      "replacement": "in full and",
+      "rationale": "skills are opened by path here"
+    },
+    {
+      "pattern": "through the `Explore` agent when the set is large",
+      "files": "^agents/thermo-",
+      "replacement": "through a `research` subagent when the set is large",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
+    },
+    {
+      "regex": "invoke this agent with `subagent_type: \"flatpaper-stack:([a-z-]+)\"`",
+      "files": "^agents/thermo-",
+      "replacement": "start this agent with `TypeName: $1`",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
+    },
+    {
+      "pattern": "${CLAUDE_PLUGIN_ROOT}",
+      "files": "^agents/",
+      "replacement": "~/.gemini/config/plugins/flatpaper-stack",
+      "rationale": "agent files get no plugin-root variable; this is the documented install path"
+    },
+    {
+      "pattern": "These rules hold for every task even where your kickoff does not repeat them.",
+      "files": "^skills/flatpaper-mode/worker\\.md$",
+      "replacement": "These rules hold for every task even where your kickoff does not repeat them. The project's own `AGENTS.md` or `GEMINI.md` wins over them.",
+      "rationale": "the project's rules win"
+    },
+    {
+      "pattern": "Open a task list (`TaskCreate`) with one entry per phase",
+      "files": "^skills/arena/SKILL\\.md$",
+      "replacement": "Every candidate spends the user's quota, so run an arena only when the user asked for one or a wrong shape is costly to undo.\n\nOpen a checklist, per the Task list section of `../flatpaper-mode/SKILL.md`, with one entry per phase",
+      "rationale": "no task tool is documented, so steps live in the checklist file that flatpaper-mode describes; delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "regex": "Run one runner per entry\\. A `parent`.*?say so\\. Spawn more runners",
+      "files": "^skills/arena/SKILL\\.md$",
+      "replacement": "Run one runner per entry, each a `self` subagent on that entry's model. Spawn more runners",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields; Codex seats are dropped"
+    },
+    {
+      "pattern": "with `isolation: \"worktree\"` when the output lives in the repo (a Codex runner gets its candidate's worktree as `<cwd>` instead), each",
+      "files": "^skills/arena/SKILL\\.md$",
+      "replacement": "with `Workspace: branch` when the output lives in the repo, each",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
+    },
+    {
+      "regex": "spawn one judge subagent from the `arena cross-judge pool` role.*?Tell the judge to read and score only\\. If no entry qualifies, skip the judge, pick the base alone in Phase D, and say so\\.",
+      "files": "^skills/arena/SKILL\\.md$",
+      "replacement": "spawn one judge, a `self` subagent on the `arena cross-judge pool` role. Use a tier that no runner used when there is one, and report it as a same-family judge. Tell the judge to read and score only, and to change no files.",
+      "rationale": "one model family, so the judge differs by tier"
+    },
+    {
+      "pattern": "via skill-creator + unslop",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "with the unslop skill",
+      "rationale": "skill-creator is not available; the built-in agy-customizations reference covers skill authoring"
+    },
+    {
+      "pattern": "This skill orchestrates three others: an inline mining pass (see step 1), the **skill-creator** skill (Anthropic's skill for authoring SKILL.md files), and the **unslop** skill (prose discipline). It sequences them. It doesn't replace them.",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "This skill runs a mining pass (step 1), drafts the skill (step 4), and cleans its prose with the **unslop** skill (`../unslop/SKILL.md`).",
+      "rationale": "skill-creator is not available; the built-in agy-customizations reference covers skill authoring"
+    },
+    {
+      "pattern": "Look for `.claude/skills/*-mode/SKILL.md` and `~/.claude/skills/*-mode/SKILL.md` matching the user's handle. Claude Code loads skills only one level down, so a mode skill in a nested category folder never loads. If you find one there, offer to move it up. If one exists, confirm intent with `AskUserQuestion`",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "Look for `.agents/skills/*-mode/SKILL.md` and `~/.gemini/config/skills/*-mode/SKILL.md` matching the user's handle. If one exists, confirm intent with `ask_question`",
+      "rationale": "skill folders and the question tool"
+    },
+    {
+      "regex": "Locate the active workspace's transcripts before fanning out\\. They live at.*?unrelated projects\\.",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "Read `../flatpaper-mode/references/transcripts.md`, then list the active workspace's transcripts with its command before you fan out. Use only those. The other folders hold private chats from unrelated projects.",
+      "rationale": "transcripts sit in one folder per conversation, not per project; references/transcripts.md owns how to find them"
+    },
+    {
+      "pattern": "Run multiple parallel Agent subagents with `subagent_type: Explore` and the `history explorers` role from the resolved table per `../flatpaper-mode/references/spawning.md`, across slices",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "For more than a few chats, run two or three `research` subagents at once on the `history explorers` role, across slices",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
+    },
+    {
+      "pattern": "reads transcripts from the workspace-scoped path the parent provides",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "reads only the transcripts the parent lists",
+      "rationale": "transcripts sit in one folder per conversation, not per project; references/transcripts.md owns how to find them"
+    },
+    {
+      "pattern": "Use the `AskUserQuestion` tool (structured multi-choice)",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "Use the `ask_question` tool (structured multi-choice)",
+      "rationale": "question tool"
+    },
+    {
+      "pattern": "2-4 options each (the tool's limit), `multiSelect: true` for category questions",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "2-4 options each, `is_multi_select: true` for category questions",
+      "rationale": "question tool"
+    },
+    {
+      "pattern": "Use the **skill-creator** skill to author the skill. Placement:",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "Write the skill in Antigravity's format, a folder with a `SKILL.md`. The built-in `agy-customizations` skill documents the format. Placement:",
+      "rationale": "skill-creator is not available; the built-in agy-customizations reference covers skill authoring"
+    },
+    {
+      "pattern": "`.claude/skills/<handle>-mode/SKILL.md` in the project (or `~/.claude/skills/<handle>-mode/` if the user prefers a personal skill). Never nest it in a category folder: Claude Code won't load it.",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "`.agents/skills/<handle>-mode/SKILL.md` in the project (or `~/.gemini/config/skills/<handle>-mode/` if the user prefers a personal skill).",
+      "rationale": "skill folders"
+    },
+    {
+      "pattern": "trigger on their name + `/<handle>-mode` + \"work in their style\"",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "trigger on their name, `<handle>-mode`, and \"work in their style\"",
+      "rationale": "no slash prefix is assumed"
+    },
+    {
+      "pattern": "Frontmatter formatting: follow `skill-creator`'s YAML rules. Keep `description`",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "Frontmatter formatting: `name` must equal the folder name. Keep `description` under 1,024 characters and",
+      "rationale": "skill-creator is not available; the built-in agy-customizations reference covers skill authoring"
+    },
+    {
+      "pattern": "`disable-model-invocation: true` by default. Opt out only if the user explicitly wants their mode to apply on every turn.",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "`disable-model-invocation: true` by default, so the user starts it from the `/` menu. Leave it out if the user wants to start it in plain words or on every turn.",
+      "rationale": "a hidden skill is started from the menu here"
+    },
+    {
+      "pattern": "Apply the **unslop** skill and `skill-creator`'s writing guidelines to every line.",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "Apply the **unslop** skill to every line.",
+      "rationale": "skill-creator is not available; the built-in agy-customizations reference covers skill authoring"
+    },
+    {
+      "pattern": "A `skill-creator`-style test/iterate benchmark loop isn't useful here.",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "A benchmark loop isn't useful here.",
+      "rationale": "skill-creator is not available; the built-in agy-customizations reference covers skill authoring"
+    },
+    {
+      "pattern": "(not working conventions): `skill-creator` alone, no mining required",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "(not working conventions): write that skill directly, no mining required",
+      "rationale": "skill-creator is not available; the built-in agy-customizations reference covers skill authoring"
+    },
+    {
+      "pattern": ".claude/skills/verify-",
+      "files": "^skills/(create|maintain)-verification-skill/SKILL\\.md$",
+      "replacement": ".agents/skills/verify-",
+      "rationale": "project skill folder"
+    },
+    {
+      "pattern": "Spawn each as an `Explore` subagent with the `how explorer` role.",
+      "files": "^skills/maintain-verification-skill/SKILL\\.md$",
+      "replacement": "Use a `research` subagent for each, on the `how explorer` role. For a map of three features or fewer, read the source yourself.",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields; delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "the flatpaper-stack [`/flatpaper-stack:statechart`](../statechart/SKILL.md) skill",
+      "files": "^skills/create-formal-verification-skill/SKILL\\.md$",
+      "replacement": "the flatpaper-stack [`statechart`](../statechart/SKILL.md) skill",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": "Before anything else, load the task tools and open a task list, per",
+      "files": "^skills/figure-it-out/SKILL\\.md$",
+      "replacement": "Before anything else, open the checklist, per",
+      "rationale": "no task tool is documented, so steps live in the checklist file that flatpaper-mode describes"
+    },
+    {
+      "pattern": " `show-me-your-work` is user-only, so don't invoke it. Then add the phases below as tasks.",
+      "files": "^skills/figure-it-out/SKILL\\.md$",
+      "replacement": " Then add the phases below to the checklist.",
+      "rationale": "no task tool is documented, so steps live in the checklist file that flatpaper-mode describes"
+    },
+    {
+      "pattern": " It is user-only, so read it rather than invoke it.",
+      "files": "^skills/figure-it-out/SKILL\\.md$",
+      "replacement": "",
+      "rationale": "skills are opened by path here"
+    },
+    {
+      "pattern": "Spawn one Agent subagent with `subagent_type: Explore`, which is read-only, on the `how explainer` role from the resolved table per `../flatpaper-mode/references/spawning.md`. It explores and explains in one pass.",
+      "files": "^skills/how/SKILL\\.md$",
+      "replacement": "For a small area, explore it and write the explanation yourself, to the brief below. For a subsystem that spans many files, spawn one `research` subagent on the `how explainer` role. It explores and explains in one pass.",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields; delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "Give it the user's question and this brief:",
+      "files": "^skills/how/SKILL\\.md$",
+      "replacement": "The brief, sent with the user's question:",
+      "rationale": "reads for both routes"
+    },
+    {
+      "pattern": "Present the subagent's output. Light edits for clarity or context from the conversation are fine. Do not substantially rewrite it.",
+      "files": "^skills/how/SKILL\\.md$",
+      "replacement": "Present the explanation. When a subagent wrote it, light edits for clarity or context from the conversation are fine. Do not substantially rewrite it.",
+      "rationale": "reads for both routes"
+    },
+    {
+      "pattern": "Spawn each Claude adversary as `general-purpose` and each Codex adversary as arena does. ",
+      "files": "^skills/interrogate/SKILL\\.md$",
+      "replacement": "",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
+    },
+    {
+      "pattern": "Copy the scope's uncommitted changes into each worktree.",
+      "files": "^skills/interrogate/SKILL\\.md$",
+      "replacement": "Give each adversary `Workspace: branch`, and check that its worktree has the scope's uncommitted changes.",
+      "rationale": "Antigravity copies uncommitted changes into a subagent's worktree"
+    },
+    {
+      "pattern": "a chart or diagram drawn as an inline-SVG artifact (load the `artifact-diagramming` skill and publish one with the Artifact tool), or as ASCII art in a code block when the Artifact tool is not available",
+      "files": "^skills/ketchup/SKILL\\.md$",
+      "replacement": "a chart or diagram drawn as an SVG file in this conversation's artifact folder, or as ASCII art in a code block",
+      "rationale": "no Artifact tool or artifact skills; the agent saves files to the conversation's artifact folder"
+    },
+    {
+      "pattern": "an inline-SVG artifact chart (or an ASCII chart)",
+      "files": "^skills/ketchup/SKILL\\.md$",
+      "replacement": "an SVG or ASCII chart",
+      "rationale": "no Artifact tool or artifact skills; the agent saves files to the conversation's artifact folder"
+    },
+    {
+      "pattern": "Embed inline the screenshots and videos the work produced",
+      "files": "^skills/ketchup/SKILL\\.md$",
+      "replacement": "Embed inline the screenshots and videos the work produced, or give their full paths when the chat runs in a terminal",
+      "rationale": "no Artifact tool or artifact skills; the agent saves files to the conversation's artifact folder"
+    },
+    {
+      "pattern": "the last message they wrote before `/flatpaper-stack:ketchup`, and",
+      "files": "^skills/ketchup/SKILL\\.md$",
+      "replacement": "the last message they wrote before they asked for this catch-up, and",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": "wrote before `/flatpaper-stack:ketchup-video`, not before any earlier `/flatpaper-stack:ketchup`",
+      "files": "^skills/ketchup-video/SKILL\\.md$",
+      "replacement": "wrote before they asked for this video, not before any earlier catch-up",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": " Both are user-only, so don't invoke them.",
+      "files": "^skills/ketchup-video/SKILL\\.md$",
+      "replacement": "",
+      "rationale": "skills are opened by path here"
+    },
+    {
+      "pattern": "outside the repo in the scratchpad directory",
+      "files": "^skills/ketchup-video/SKILL\\.md$",
+      "replacement": "in this conversation's artifact folder, outside the repo",
+      "rationale": "no Artifact tool or artifact skills; the agent saves files to the conversation's artifact folder"
+    },
+    {
+      "pattern": "A terminal cannot play video, so share it two ways: give the video file's full path, and when the Artifact tool is available, publish a small Artifact page that plays it (load the `artifact-design` skill first) and give its link.",
+      "files": "^skills/ketchup-video/SKILL\\.md$",
+      "replacement": "A terminal cannot play video, so give the video file's full path.",
+      "rationale": "no Artifact tool or artifact skills; the agent saves files to the conversation's artifact folder"
+    },
+    {
+      "pattern": "Spawn Comment Sicko, fix accepted findings, and offer encodings for claimed constraints.",
+      "files": "^skills/no-comments/SKILL\\.md$",
+      "replacement": "Remove needless comments from a diff before review: spawn Comment Sicko, fix accepted findings, and offer encodings for claimed constraints.",
+      "rationale": "the description must say when to use it, because no hook asks for this skill"
+    },
+    {
+      "pattern": " The role takes one model. If its line lists several, use the first, because Comment Sicko edits files and two writers would collide.",
+      "files": "^skills/no-comments/SKILL\\.md$",
+      "replacement": " Use `Workspace: inherit`, because it edits your working tree, and edit nothing yourself while it runs. For a diff with only a few comments, apply the rules in `../../agents/comment-sicko.md` yourself and say so.",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields; delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": " A Codex seat gets the session's own checkout as `<cwd>`, never a separate worktree.",
+      "files": "^skills/no-comments/SKILL\\.md$",
+      "replacement": "",
+      "rationale": "Codex seats are dropped"
+    },
+    {
+      "pattern": " `why` is user-only, so don't invoke it.",
+      "files": "^skills/no-comments/SKILL\\.md$",
+      "replacement": "",
+      "rationale": "skills are opened by path here"
+    },
+    {
+      "pattern": "skills (user-only, so read `../principle-fix-root-causes/SKILL.md` and `../principle-redesign-from-first-principles/SKILL.md`) guide",
+      "files": "^skills/no-comments/SKILL\\.md$",
+      "replacement": "skills (`../principle-fix-root-causes/SKILL.md` and `../principle-redesign-from-first-principles/SKILL.md`) guide",
+      "rationale": "skills are opened by path here"
+    },
+    {
+      "pattern": "including `AGENTS.md`, `CLAUDE.md`, `.claude/rules/**`, `.claude/skills/**`,",
+      "files": "^skills/no-prose/SKILL\\.md$",
+      "replacement": "including `AGENTS.md`, `GEMINI.md`, `.agents/rules/**`, `.agents/skills/**`,",
+      "rationale": "project instruction files"
+    },
+    {
+      "pattern": "such as `AGENTS.md` and `CLAUDE.md`",
+      "files": "^skills/no-prose/SKILL\\.md$",
+      "replacement": "such as `AGENTS.md` and `GEMINI.md`",
+      "rationale": "project instruction files"
+    },
+    {
+      "pattern": "a separate judge model from another vendor",
+      "files": "^skills/no-prose/SKILL\\.md$",
+      "replacement": "a separate judge on another model tier",
+      "rationale": "one model family"
+    },
+    {
+      "pattern": "Run 3 fresh isolated replicates per condition",
+      "files": "^skills/no-prose/SKILL\\.md$",
+      "replacement": "Tell the user how many runs this takes and get a yes first, because each run spends quota. Then run 3 fresh isolated replicates per condition",
+      "rationale": "delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "2. Invoke the `flatpaper-stack:flatpaper-mode` skill.",
+      "files": "^skills/resume/SKILL\\.md$",
+      "replacement": "2. Read `../flatpaper-mode/SKILL.md` from this skill's folder and work under it.",
+      "rationale": "skills are opened by path here"
+    },
+    {
+      "pattern": ".claude/flatpaper-stack/handoffs",
+      "files": "^skills/resume/latest-handoff\\.mjs$",
+      "replacement": ".gemini/flatpaper-stack/handoffs",
+      "rationale": "settings and handoffs live under ~/.gemini/flatpaper-stack"
+    },
+    {
+      "pattern": ", or on a flatpaper-stack compaction notice. On \"keep going\", \"going to bed, keep going\", or \"don't stop\", do not pause because of a user request. A compaction notice still gets the pause, meaning the commit and the note. Then continue if the user granted keep-going.",
+      "files": "^skills/flatpaper-mode/playbooks/pause-safely\\.md$",
+      "replacement": ". On \"keep going\", \"going to bed, keep going\", or \"don't stop\", do not pause. In a long run, write the note at each finished unit anyway, because nothing warns you before the conversation is compacted.",
+      "rationale": "the compaction notice came from a hook"
+    },
+    {
+      "pattern": "Commit uncommitted edits as one clear `wip:` commit on the current branch so nothing is lost.",
+      "files": "^skills/flatpaper-mode/playbooks/pause-safely\\.md$",
+      "replacement": "Commit uncommitted edits as one clear `wip:` commit on the current branch so nothing is lost. When the project's rules do not let you commit there, leave the edits in place and list them in the note.",
+      "rationale": "the project's rules win"
+    },
+    {
+      "pattern": "with its role, model, and effort, and the delegate that was running it (an agent, or a background Codex command) with its output path. For a compaction notice write it to the path the notice gives, so it survives the summary. Otherwise write it to `~/.claude/flatpaper-stack/handoffs/",
+      "files": "^skills/flatpaper-mode/playbooks/pause-safely\\.md$",
+      "replacement": "with its role and model, the subagent that was running it, and its worktree. Write it to `~/.gemini/flatpaper-stack/handoffs/",
+      "rationale": "settings and handoffs live under ~/.gemini/flatpaper-stack; no compaction notice; no Codex"
+    },
+    {
+      "pattern": "make the last line `/flatpaper-stack:resume`, for the user to run in a new session.",
+      "files": "^skills/flatpaper-mode/playbooks/pause-safely\\.md$",
+      "replacement": "make the last line `use the resume skill`, for the user to send in a new conversation.",
+      "rationale": "skills are named in words"
+    },
+    {
+      "regex": "Transcripts live at `~/\\.claude/projects.*?Every line is one chat message\\.",
+      "files": "^skills/recall/SKILL\\.md$",
+      "replacement": "Read `../flatpaper-mode/references/transcripts.md` before you open any transcript. It says where they are and how to list only this project's chats.",
+      "rationale": "transcripts sit in one folder per conversation, not per project; references/transcripts.md owns how to find them"
+    },
+    {
+      "pattern": "Spawn parallel Agent subagents with `subagent_type: Explore` and the `history explorers` role from the resolved table per `../flatpaper-mode/references/spawning.md`, each taking a slice of the corpus.",
+      "files": "^skills/recall/SKILL\\.md$",
+      "replacement": "Spawn two or three `research` subagents at once on the `history explorers` role, each with its own slice of the listed transcripts.",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
+    },
+    {
+      "pattern": "For one or two chats, skip the fan-out",
+      "files": "^skills/recall/SKILL\\.md$",
+      "replacement": "For five chats or fewer, skip the fan-out",
+      "rationale": "delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "each citing the chat UUID",
+      "files": "^skills/recall/SKILL\\.md$",
+      "replacement": "each citing the conversation ID",
+      "rationale": "transcripts sit in one folder per conversation, not per project; references/transcripts.md owns how to find them"
+    },
+    {
+      "pattern": "and never by UUID name",
+      "files": "^skills/recall/SKILL\\.md$",
+      "replacement": "and never by folder name",
+      "rationale": "transcripts sit in one folder per conversation, not per project; references/transcripts.md owns how to find them"
+    },
+    {
+      "pattern": "cite chat findings by UUID",
+      "files": "^skills/recall/SKILL\\.md$",
+      "replacement": "cite chat findings by conversation ID",
+      "rationale": "transcripts sit in one folder per conversation, not per project; references/transcripts.md owns how to find them"
+    },
+    {
+      "regex": "Spawn one investigator subagent per source, as Agent subagents.*?counts as missing\\.",
+      "files": "^skills/recall/SKILL\\.md$",
+      "replacement": "Search one or two sources yourself. For more, spawn one `self` subagent per source, so each keeps your MCP tools, on the `history explorers` role, and tell it to change nothing.",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields; delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "read the full transcript, not just a trimmed local copy",
+      "files": "^skills/recall/SKILL\\.md$",
+      "replacement": "read the full transcript, not just the shortened one",
+      "rationale": "transcripts sit in one folder per conversation, not per project; references/transcripts.md owns how to find them"
+    },
+    {
+      "regex": "It is at `~/\\.claude/projects/<project>/\\$\\{CLAUDE_SESSION_ID\\}.*?Do not read other projects' folders\\.",
+      "files": "^skills/reflect/SKILL\\.md$",
+      "replacement": "Find it with the **This conversation** section of `../flatpaper-mode/references/transcripts.md`. Do not read other conversations.",
+      "rationale": "transcripts sit in one folder per conversation, not per project; references/transcripts.md owns how to find them"
+    },
+    {
+      "pattern": "Never edit a skill under `~/.claude/plugins/cache/`. Before approval, show its destination, `.claude/skills/<skill>/` or `~/.claude/skills/<skill>/`.",
+      "files": "^skills/reflect/SKILL\\.md$",
+      "replacement": "Never edit a skill under `~/.gemini/config/plugins/`, because an update replaces it. Before approval, show its destination, `.agents/skills/<skill>/` or `~/.gemini/config/skills/<skill>/`.",
+      "rationale": "skill folders"
+    },
+    {
+      "regex": "Read this run's transcript at `~/\\.claude/projects.*?unrelated private chats\\.",
+      "files": "^skills/show-me-your-work/SKILL\\.md$",
+      "replacement": "Read this run's transcript, found with the **This conversation** section of `../flatpaper-mode/references/transcripts.md`.",
+      "rationale": "transcripts sit in one folder per conversation, not per project; references/transcripts.md owns how to find them"
+    },
+    {
+      "pattern": "such as its agent id",
+      "files": "^skills/show-me-your-work/SKILL\\.md$",
+      "replacement": "such as its conversation ID",
+      "rationale": "transcripts sit in one folder per conversation, not per project; references/transcripts.md owns how to find them"
+    },
+    {
+      "pattern": "## Cross-model review of the trail",
+      "files": "^skills/show-me-your-work/SKILL\\.md$",
+      "replacement": "## Independent review of the trail",
+      "rationale": "one model family"
+    },
+    {
+      "pattern": "spawn a reviewer from the `trail reviewer` role, picked per **Cross-family reviewer** in `../flatpaper-mode/references/spawning.md`. Take its line from the resolved table per `../flatpaper-mode/references/spawning.md`.",
+      "files": "^skills/show-me-your-work/SKILL\\.md$",
+      "replacement": "spawn one `self` subagent on the `trail reviewer` role, per **Independent review** in `../flatpaper-mode/references/spawning.md`, and tell it to change no files.",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
+    },
+    {
+      "pattern": "Lead with the reviewer's model on its own line (`reviewed by <model>`, plus `(same-family review)` when it was one)",
+      "files": "^skills/show-me-your-work/SKILL\\.md$",
+      "replacement": "Lead with the reviewer's model tier on its own line (`reviewed by <tier> (same-family review)`)",
+      "rationale": "one model family"
+    },
+    {
+      "pattern": "Open a task list (`TaskCreate`) with one entry per phase before launching anything.",
+      "files": "^skills/swarm/SKILL\\.md$",
+      "replacement": "This is flatpaper-stack's swarm, which is separate from Antigravity's built-in `/swarm` command. Every worker spends the user's quota, so use the fewest workers that cover the task.\n\nOpen a checklist, per the Task list section of `../flatpaper-mode/SKILL.md`, with one entry per phase before launching anything.",
+      "rationale": "no task tool is documented, so steps live in the checklist file that flatpaper-mode describes; delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "regex": "Take each from the resolved table per `\\.\\./flatpaper-mode/references/spawning\\.md`, unless the user names a model \\(.*?\\)\\. For a model race, name each arm's model up front\\. An arm on a Codex model runs as a Codex seat, per spawning\\.md\\.",
+      "files": "^skills/swarm/SKILL\\.md$",
+      "replacement": "A model the user names wins. For a model race, name each arm's model up front.",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
+    },
+    {
+      "regex": "A Claude worker is an Agent subagent.*?writes in its own checkout\\.",
+      "files": "^skills/swarm/SKILL\\.md$",
+      "replacement": "Each worker is a `self` subagent on the step 3 model. Give a worker that edits files `Workspace: branch`, so each writes in its own checkout.",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
+    },
+    {
+      "pattern": " `how` and `why` are user-only, so don't invoke them.",
+      "files": "^skills/teach/SKILL\\.md$",
+      "replacement": "",
+      "rationale": "skills are opened by path here"
+    },
+    {
+      "pattern": "and the Artifact tool is available, load the `artifact-diagramming` skill and publish one inline-SVG artifact, drawn",
+      "files": "^skills/teach/SKILL\\.md$",
+      "replacement": "draw one SVG file in this conversation's artifact folder,",
+      "rationale": "no Artifact tool or artifact skills; the agent saves files to the conversation's artifact folder"
+    },
+    {
+      "pattern": "with the build-up steps shown in order. Otherwise draw it as ASCII art",
+      "files": "^skills/teach/SKILL\\.md$",
+      "replacement": "with the build-up steps shown in order. In a terminal, draw it as ASCII art",
+      "rationale": "no Artifact tool or artifact skills; the agent saves files to the conversation's artifact folder"
+    },
+    {
+      "pattern": "Run the two thermo review passes as async background subagents in parallel, then synthesize their results.",
+      "files": "^skills/thermos/SKILL\\.md$",
+      "replacement": "Run the two thermo review passes as subagents in parallel, then synthesize their results. For a small diff, run both passes yourself, one after the other, from `../thermo-nuclear-review/SKILL.md` and `../thermo-nuclear-code-quality-review/SKILL.md`, and say that no independent reviewer ran.",
+      "rationale": "delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "Launch both subagents in the same message with `run_in_background: true`:",
+      "files": "^skills/thermos/SKILL\\.md$",
+      "replacement": "Launch both subagents in one `invoke_subagent` call:",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
+    },
+    {
+      "regex": "`subagent_type: \"flatpaper-stack:(thermo-[a-z-]+)\"`",
+      "files": "^skills/thermos/SKILL\\.md$",
+      "replacement": "`TypeName: $1`",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
+    },
+    {
+      "pattern": "1. Use the **skill-creator** skill (Anthropic's skill for authoring SKILL.md files).\n2. Validate the skill: frontmatter has `name` and `description`,",
+      "files": "^skills/flatpaper-mode/playbooks/authoring-a-skill\\.md$",
+      "replacement": "1. Write the skill as a folder with a `SKILL.md`, in `.agents/skills/` for the project or `~/.gemini/config/skills/` for every project. The built-in `agy-customizations` skill documents the format.\n2. Validate the skill: frontmatter has a `name` that equals the folder and a `description` of at most 1,024 characters,",
+      "rationale": "skill-creator is not available; the built-in agy-customizations reference covers skill authoring"
+    },
+    {
+      "pattern": "Pick the wake mechanism using Claude Code's `/loop` command (a built-in, not a flatpaper-stack skill). An event to watch (CI, a merge, a ref advancing) gets a watcher subagent that wakes you on the event, with a long time-based heartbeat as fallback. No event gets a fixed-interval heartbeat sized to when the result is worth re-checking.",
+      "files": "^skills/flatpaper-mode/playbooks/autonomous-run\\.md$",
+      "replacement": "Pick the wake mechanism. An event to watch (CI, a merge, a ref advancing) gets a background `run_command` that exits when the event happens, with a long one-shot `schedule` timer as fallback. No event gets a `schedule` timer sized to when the result is worth re-checking. Cancel every timer you set when the run ends. The user can also start the run with the built-in `/goal` command, which keeps going until the goal is verified.",
+      "rationale": "wake-ups come from the schedule tool"
+    },
+    {
+      "pattern": "or use `AskUserQuestion`",
+      "files": "^skills/flatpaper-mode/playbooks/autonomous-run\\.md$",
+      "replacement": "or use `ask_question`",
+      "rationale": "question tool"
+    },
+    {
+      "pattern": "Each owner is a local subagent (`Agent` with `isolation: \"worktree\"`) on the parent model at `high` effort, with the Agent `model` left unset even when the resolved table per `../references/spawning.md` gives the work a Codex role, because the root messages and probes its owners and a Codex seat can do neither.",
+      "files": "^skills/flatpaper-mode/playbooks/autopilot-full\\.md$",
+      "replacement": "Each owner is a `flatpaper-agent` subagent with `Workspace: branch` and no `Model`, per `../references/spawning.md`. Tell the user how many owners the queue needs before you start, because each one spends quota.",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields; delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "(`~/.claude/orchestrate/<program>/`,",
+      "files": "^skills/flatpaper-mode/playbooks/autopilot-full\\.md$",
+      "replacement": "(`~/.gemini/flatpaper-stack/orchestrate/<program>/`,",
+      "rationale": "settings and run records live under ~/.gemini/flatpaper-stack"
+    },
+    {
+      "pattern": "Whoever spawns a subagent records its id,",
+      "files": "^skills/flatpaper-mode/playbooks/autopilot-full\\.md$",
+      "replacement": "Whoever spawns a subagent records its conversation ID,",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
+    },
+    {
+      "pattern": "On the operator's go, arm `/loop 1h` to audit",
+      "files": "^skills/flatpaper-mode/playbooks/autopilot-full\\.md$",
+      "replacement": "On the operator's go, set an hourly `schedule` cron to audit",
+      "rationale": "wake-ups come from the schedule tool"
+    },
+    {
+      "pattern": "Each tick re-reads this playbook from trunk and",
+      "files": "^skills/flatpaper-mode/playbooks/autopilot-full\\.md$",
+      "replacement": "Each tick re-reads this playbook and",
+      "rationale": "the installed plugin has no trunk to read from"
+    },
+    {
+      "pattern": "Delegate investigation and the fix to subagents, stay in the lead.",
+      "files": "^skills/flatpaper-mode/playbooks/bug-fix\\.md$",
+      "replacement": "Delegate investigation and the fix when they are large, per the Subagents section, and stay in the lead.",
+      "rationale": "delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "Drive a long or stubborn hunt with Claude Code's `/loop` command.",
+      "files": "^skills/flatpaper-mode/playbooks/bug-fix\\.md$",
+      "replacement": "Drive a long or stubborn hunt with a `schedule` timer, per `playbooks/autonomous-run.md`.",
+      "rationale": "wake-ups come from the schedule tool"
+    },
+    {
+      "pattern": "Delegate implementation to a subagent on the `bug-fix` role, per the Subagents section, with a specific scope.",
+      "files": "^skills/flatpaper-mode/playbooks/bug-fix\\.md$",
+      "replacement": "Make a small fix yourself. Delegate a larger one to a subagent on the `bug-fix` role, per the Subagents section, with a specific scope.",
+      "rationale": "delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "One bug-fix delegate may investigate",
+      "files": "^skills/flatpaper-mode/playbooks/bug-fix\\.md$",
+      "replacement": "You or one bug-fix delegate may investigate",
+      "rationale": "delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "The delegate implements the scoped fix. You still plan, review the diff, and verify.",
+      "files": "^skills/flatpaper-mode/playbooks/bug-fix\\.md$",
+      "replacement": "You or the delegate implement the scoped fix. You still plan, review the diff, and verify.",
+      "rationale": "delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "6. **Verify manipulation adherence and zero contamination from transcripts, not self-report.** Read each candidate's local transcript under `~/.claude/projects/<project>/<session-id>/subagents/`, where `<project>` is the working directory path with each `/` replaced by `-`. Do not glob across `~/.claude/projects/*/`. That crosses workspace boundaries and reads private chats from unrelated projects.",
+      "files": "^skills/flatpaper-mode/playbooks/eval\\.md$",
+      "replacement": "6. **Verify manipulation adherence and zero contamination from transcripts, not self-report.** Read each candidate's transcript by its conversation ID, per `../references/transcripts.md`, and no other chat.",
+      "rationale": "transcripts sit in one folder per conversation, not per project; references/transcripts.md owns how to find them"
+    },
+    {
+      "pattern": " A Codex candidate runs outside Claude, so its file reads may be missing from that transcript. Grade it from code shape alone and say so.",
+      "files": "^skills/flatpaper-mode/playbooks/eval\\.md$",
+      "replacement": "",
+      "rationale": "Codex seats are dropped"
+    },
+    {
+      "pattern": "**Spawn N parallel candidates** on different models",
+      "files": "^skills/flatpaper-mode/playbooks/eval\\.md$",
+      "replacement": "**Spawn N parallel candidates** on different model tiers, after you tell the user how many runs the design needs,",
+      "rationale": "delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "Delegate implementation. Stay in the lead.",
+      "files": "^skills/flatpaper-mode/playbooks/feature\\.md$",
+      "replacement": "Delegate implementation when it is large, per the Subagents section. Stay in the lead.",
+      "rationale": "delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "4. Delegate code-writing to a subagent on the `feature, refactoring` role, per the Subagents section, with a specific scope",
+      "files": "^skills/flatpaper-mode/playbooks/feature\\.md$",
+      "replacement": "4. Write a small change yourself. Delegate a larger one to a subagent on the `feature, refactoring` role, per the Subagents section. Either way, fix a specific scope first",
+      "rationale": "delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "chosen before the delegate writes logic, and success criteria)",
+      "files": "^skills/flatpaper-mode/playbooks/feature\\.md$",
+      "replacement": "chosen before anyone writes logic, and success criteria)",
+      "rationale": "delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "delegate via the **arena** skill instead so the runners surface the alternatives and the cross-judge guards the pick. Mandatory: no skip-with-reason escape, and Laziness Protocol does not override it (the gain is review separation, not lines saved). A subagent forbidden to spawn satisfies this by owning the diff directly with the same review separation.",
+      "files": "^skills/flatpaper-mode/playbooks/feature\\.md$",
+      "replacement": "and a wrong pick is costly to undo, use the **arena** skill so the runners surface the alternatives and the cross-judge guards the pick. Otherwise compare two shapes yourself and name the one you rejected.",
+      "rationale": "delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "Parse large artifacts in a subagent",
+      "files": "^skills/flatpaper-mode/playbooks/runtime-forensics\\.md$",
+      "replacement": "Parse large artifacts with a script, or in a subagent",
+      "rationale": "delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "With a handoff note path (from `/flatpaper-stack:resume`)",
+      "files": "^skills/flatpaper-mode/playbooks/session-pickup\\.md$",
+      "replacement": "With a handoff note path (from the `resume` skill)",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": "A local transcript under `~/.claude/projects/<project>/`, where `<project>` is the working directory path with each `/` replaced by `-` (do not glob across `~/.claude/projects/*/`, that crosses workspace boundaries and reads private chats from unrelated projects), or a pushed branch.",
+      "files": "^skills/flatpaper-mode/playbooks/session-pickup\\.md$",
+      "replacement": "It is a local transcript of this project, found per `../references/transcripts.md`, or a pushed branch.",
+      "rationale": "transcripts sit in one folder per conversation, not per project; references/transcripts.md owns how to find them"
+    },
+    {
+      "pattern": "each a fresh local subagent (`Agent` with `isolation: \"worktree\"`) that did not write the code",
+      "files": "^skills/flatpaper-mode/playbooks/shipping\\.md$",
+      "replacement": "each a fresh `self` subagent with `Workspace: branch` that did not write the code",
+      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
+    },
+    {
+      "pattern": "`scripts/watch-pr/watch-pr --queued-stack` under `/loop` until",
+      "files": "^skills/flatpaper-mode/playbooks/shipping\\.md$",
+      "replacement": "`scripts/watch-pr/watch-pr --queued-stack`, rerun on a `schedule` timer, until",
+      "rationale": "wake-ups come from the schedule tool"
+    },
+    {
+      "pattern": "`/loop` per component until",
+      "files": "^skills/flatpaper-mode/playbooks/visual-parity\\.md$",
+      "replacement": "Repeat per component until",
+      "rationale": "wake-ups come from the schedule tool"
+    },
+    {
+      "pattern": "one that lives at `.claude/worktrees/x`",
+      "files": "^skills/flatpaper-mode/playbooks/worktree-cleanup\\.md$",
+      "replacement": "one that lives in another tool's folder, such as `.system_generated/worktrees/x`",
+      "rationale": "where Antigravity keeps subagent worktrees"
+    },
+    {
+      "pattern": "fan subagents out to read the transcripts",
+      "files": "^skills/flatpaper-mode/playbooks/worktree-cleanup\\.md$",
+      "replacement": "read the transcripts, or fan subagents out over many,",
+      "rationale": "delegation is proportionate, because subagents spend the user's quota"
+    },
+    {
+      "pattern": "# Transcripts: ~/.claude/projects/<slug>*/, where <slug> is the repo path with\n# every non-alphanumeric character replaced by \"-\". The trailing * also covers\n# sessions started inside a worktree, which get their own project dir.\nslug=$(printf '%s' \"$main_wt\" | sed 's#[^A-Za-z0-9]#-#g')\ntranscripts=( \"$HOME/.claude/projects/$slug\"* )\n",
+      "files": "^skills/flatpaper-mode/scripts/worktree-audit\\.sh$",
+      "replacement": "# Transcripts: one folder per conversation, for the CLI, the app, and the IDE.\n# They are not grouped by project, so the path match below picks the chats.\ntranscripts=()\nfor d in \"$HOME\"/.gemini/antigravity-cli/brain \"$HOME\"/.gemini/antigravity/brain \"$HOME\"/.gemini/antigravity-ide/brain; do\n\t[ -d \"$d\" ] && transcripts+=(\"$d\")\ndone\n",
+      "rationale": "transcripts sit in one folder per conversation, not per project; references/transcripts.md owns how to find them"
+    },
+    {
+      "pattern": "if [ -d \"${transcripts[0]}\" ]; then\n\t\tf=$(grep -rlF -e",
+      "files": "^skills/flatpaper-mode/scripts/worktree-audit\\.sh$",
+      "replacement": "if [ \"${#transcripts[@]}\" -gt 0 ]; then\n\t\tf=$(grep -rlF --include=transcript.jsonl -e",
+      "rationale": "transcripts sit in one folder per conversation, not per project; references/transcripts.md owns how to find them"
+    },
+    {
+      "regex": "\\(user-only, so read (?:and follow )?(`[^`]+`)\\)",
+      "replacement": "($1)",
+      "rationale": "skills are opened by path here"
+    },
+    {
+      "regex": "\\(user-only, so read (`[^`]+` from this skill's folder and follow it)\\)",
+      "replacement": "(read $1)",
+      "rationale": "skills are opened by path here"
+    },
+    {
+      "regex": " It is user-only, so (?:don't invoke it|do not invoke it)\\.",
+      "replacement": "",
+      "rationale": "skills are opened by path here"
+    },
+    {
+      "regex": "Before you spawn, read `\\.\\./flatpaper-mode/references/spawning\\.md` in full and follow it for (?:each|the) spawn's model and effort\\.",
+      "replacement": "Before you spawn, read `../flatpaper-mode/references/spawning.md` in full and follow it.",
+      "rationale": "spawning.md sets the model; there is no effort per spawn"
+    },
+    {
+      "pattern": " from the resolved table per `../flatpaper-mode/references/spawning.md`",
+      "replacement": " per `../flatpaper-mode/references/spawning.md`",
+      "rationale": "the role table lives in spawning.md"
+    },
+    {
+      "pattern": "Pick each subagent's reasoning level for the job, per the Subagents section.",
+      "files": "^skills/flatpaper-mode/playbooks/",
+      "replacement": "Pick each subagent's model for the job, per the Subagents section.",
+      "rationale": "there is no effort per spawn"
+    },
+    {
+      "pattern": "the task list",
+      "files": "^skills/flatpaper-mode/playbooks/",
+      "replacement": "the checklist",
+      "rationale": "no task tool is documented, so steps live in the checklist file that flatpaper-mode describes"
+    },
+    {
+      "pattern": "`/flatpaper-stack:sharpen <the prompt you're about to send>`",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "`use the sharpen skill on <the prompt you're about to send>`",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": "`/flatpaper-stack:teach me why you",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "`use the teach skill to explain why you",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": "After merges or refactors in that code: `/flatpaper-stack:maintain-formal-verification-skill`.",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "After merges or refactors in that code, use the `maintain-formal-verification-skill` skill.",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": "/loop until done. if you're",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "keep going until done. if you're",
+      "rationale": "wake-ups come from the schedule tool"
+    },
+    {
+      "pattern": "and give `/loop` that predicate",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "and give the run that check, or start it with the built-in `/goal` command",
+      "rationale": "wake-ups come from the schedule tool"
+    },
+    {
+      "pattern": "with /verify-<app>",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "with the verify-<app> skill",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": "use /flatpaper-stack:how to understand <subsystem>. then use /flatpaper-stack:why to find out",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "use the how skill to understand <subsystem>. then use the why skill to find out",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": "`/flatpaper-stack:recall` earlier work",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "use the recall skill for earlier work",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": "ask `/flatpaper-stack:how` for the mechanics and `/flatpaper-stack:why` for the reasons",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "use the how skill for the mechanics and the why skill for the reasons",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": "Ask `/flatpaper-stack:teach` to make",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "Use the teach skill to make",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": "/flatpaper-stack:tdd it.",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "use the tdd skill.",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": "/flatpaper-stack:architect it first",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "use the architect skill first",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": "then /flatpaper-stack:teach me why",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "then use the teach skill to show me why",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": "ask /flatpaper-stack:arena for a second opinion",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "use the arena skill for a second opinion",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": "`/flatpaper-stack:flatpaper-mode ",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "`use flatpaper-mode: ",
+      "rationale": "skills are named in words"
+    },
+    {
+      "regex": "`/flatpaper-stack:([a-z-]+)`",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "The `$1` skill",
+      "rationale": "skills are named in words"
+    },
+    {
+      "regex": "/flatpaper-stack:([a-z-]+) ",
+      "files": "^skills/flatpaper-help/references/",
+      "replacement": "use the $1 skill: ",
+      "rationale": "skills are named in words"
+    },
+    {
+      "pattern": "the `/flatpaper-stack:no-comments` pass",
+      "replacement": "the `no-comments` pass",
+      "rationale": "skills are named in words"
+    },
+    {
+      "regex": "(Use for|like|Use for \\\"[^\\\"]*\\\",) /flatpaper-stack:([a-z-]+)",
+      "replacement": "$1 $2",
+      "rationale": "descriptions name the skill in words"
+    },
+    {
+      "regex": "`/flatpaper-stack:([a-z-]+)`",
+      "replacement": "the `$1` skill",
+      "rationale": "skills are named in words"
+    },
+    {
+      "regex": "/flatpaper-stack:([a-z-]+)",
+      "replacement": "the $1 skill",
+      "rationale": "skills are named in words"
+    }
+  ]
+}

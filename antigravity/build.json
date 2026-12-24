@@ -1,0 +1,90 @@
+{
+  "exclude": [
+    {
+      "regex": "^skills/flatpaper-mode/codex-agents/",
+      "why": "Codex seats are not part of the Antigravity version"
+    },
+    {
+      "regex": "^skills/statechart/scripts/test/",
+      "why": "development tests, not used by the skill"
+    },
+    {
+      "regex": "^skills/flatpaper-mode/scripts/watch-pr/.*\\.(test|test-helper|compile)\\.ts$",
+      "why": "development tests, not used by the skill"
+    }
+  ],
+  "forbidden": [
+    {
+      "regex": "ToolSearch|Task(Create|Update|List|Output|Stop)|AskUserQuestion|SendMessage|NotebookEdit|WebFetch|WebSearch|Skill tool|Artifact tool"
+    },
+    {
+      "regex": "subagent_type|run_in_background|isolation: |general-purpose|`Explore`|`Agent`|Agent subagent"
+    },
+    {
+      "regex": "[Cc]laude|CLAUDE|[Aa]nthropic|skill-creator"
+    },
+    {
+      "regex": "flatpaper-stack:[a-z]|(^|[ `])/loop\\b"
+    },
+    {
+      "regex": "[Cc]odex|model-seats|\\b(sonnet|opus|haiku|fable)\\b"
+    },
+    {
+      "regex": "\\bhooks?\\b|delegation guard|models\\.json|resolve-models|resolved table|user-only|reasoning level|artifact-d"
+    },
+    {
+      "regex": "[Cc]ross-(family|model)|another vendor"
+    }
+  ],
+  "allowed": [
+    {
+      "path": "skills/make-pr-easy-to-review/SKILL.md",
+      "text": "Do not bypass hooks",
+      "why": "Git hooks"
+    },
+    {
+      "path": "skills/thermo-nuclear-code-quality-review/SKILL.md",
+      "text": "general-purpose modules",
+      "why": "code modules, not an agent type"
+    },
+    {
+      "path": "LICENSE",
+      "text": "pstack-claude",
+      "why": "attribution the license needs"
+    }
+  ],
+  "replacements": {
+    "agents/flatpaper-agent.md": {
+      "why": "Finds its files by the documented install path and yields to the project's own rules.",
+      "source": "29286c9a786d65d7d3f3948074ede1e954f2625c93a10e946422ce96e3c54e88"
+    },
+    "skills/flatpaper-help/SKILL.md": {
+      "why": "Doubles as the visible index, because hidden skills cannot be found by name here.",
+      "source": "891a575aa627a9fd4967185fcfecf544309f5b42b967647168f565f4ad4ade2c"
+    },
+    "skills/flatpaper-mode/SKILL.md": {
+      "why": "No hooks, task tool, Codex seats, or effort levels. Delegation is proportionate and the project's rules win.",
+      "source": "015d7da09551fd209b78135ceb8f93c529ed610db33a88418b039a02d8bf2436"
+    },
+    "skills/flatpaper-mode/references/spawning.md": {
+      "why": "Antigravity's spawn call, agent types, and a model tier for each role.",
+      "source": "b7c88fc548c6dfb729b344bfadcbeaca7ce646734e1e0d978d84454d23b67295"
+    },
+    "skills/flatpaper-mode/references/transcripts.md": {
+      "why": "The one place that says where Antigravity keeps transcripts.",
+      "source": null
+    },
+    "skills/flatpaper-mode/scripts/watch-pr/main.ts": {
+      "why": "The Bun entry point that the watch-pr shell script runs from a writable copy.",
+      "source": null
+    },
+    "skills/flatpaper-mode/scripts/watch-pr/watch-pr": {
+      "why": "The original installs its dependency into the plugin folder, which is read-only once installed.",
+      "source": "d955603be6cc0e8b8ffcec722f635192b2261410b1f2929abea94480e47eb5d4"
+    },
+    "skills/setup-flatpaper-stack/SKILL.md": {
+      "why": "Chooses a model tier for each role. There are no providers, efforts, or session hook to set up.",
+      "source": "343cd06ea58f297fb7875bc7661fd6e20cc0febb509369a6d23dbea60c0c7157"
+    }
+  }
+}
