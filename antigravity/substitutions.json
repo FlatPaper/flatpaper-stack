@@ -823,6 +823,30 @@
       "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
     },
     {
+      "pattern": "Work in a worktree off main. Commit and open a PR. Don't push to main directly.",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "Work in a worktree off main and commit there. Push the branch and open a PR only when the user asked for that or said yes, or a project rule allows it. Otherwise stop with the commit ready, and tell the user the branch name. Don't push to main directly.",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
+      "pattern": "Did it miss anything? Then ship.",
+      "files": "^skills/automate-me/SKILL\\.md$",
+      "replacement": "Did it miss anything? Then land it, per step 6.",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
+      "pattern": "- **changed** — one PR ships proven doc, harness, or map corrections.",
+      "files": "^skills/maintain-verification-skill/SKILL\\.md$",
+      "replacement": "- **changed** — proven doc, harness, or map corrections are committed on one branch, ready for one PR.",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
+      "pattern": "For changed: one PR of proven corrections, re-read every changed file first.",
+      "files": "^skills/maintain-verification-skill/SKILL\\.md$",
+      "replacement": "For changed: re-read every changed file, then commit the proven corrections on one branch. Push it and open one PR only when the user asked for that or said yes, or a project rule allows it. Otherwise stop with the commit ready, and tell the user the branch name.",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
+    },
+    {
       "pattern": "so the user's set wins.",
       "files": "^skills/flatpaper-mode/playbooks/worktree-cleanup\\.md$",
       "replacement": "so the user's set wins. The audit also reads only Antigravity chats. It cannot see another coding agent, an editor, or a terminal, so it can mark `safe` a worktree that one of them uses. Show the user the worktrees you plan to remove, and get a yes that no other tool uses them. Remove none before that yes.",
