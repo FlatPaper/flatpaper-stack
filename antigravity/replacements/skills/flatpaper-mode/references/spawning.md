@@ -14,9 +14,20 @@ Call `invoke_subagent` with one entry in `Subagents` for each subagent. Put inde
 | `Workspace` | `inherit` for one writer or any reader. `branch` gives the subagent its own Git worktree. Use it when two or more subagents write at the same time |
 | `Model` | `flash` or `pro` from the role table. Leave it out for `inherit`, and when the tool does not offer the field or the value |
 
-A subagent starts with no memory of this conversation and cannot ask the user anything. Give it file paths, not pasted files. It runs in the background and sends its result when it finishes, so continue with other work and do not poll. A `branch` worktree goes away when its subagent is killed, so collect or commit its work first.
+A subagent starts with no memory of this conversation and cannot ask the user anything. Give it file paths, not pasted files. It runs in the background and sends its result when it finishes, so continue with other work and do not poll.
 
 Use `send_message` to steer a running subagent. Use `manage_subagents` to list or stop subagents. Subagents can nest only a few levels deep, so tell a subagent not to spawn its own unless its brief needs that.
+
+## Stopping a subagent
+
+Stopping a subagent deletes its `Workspace: branch` worktree and every uncommitted edit in it. Save the work before you stop or replace one:
+
+1. Send it a message to stop writing. If it does not answer, go on without the answer.
+2. In its worktree, run `git status --short`. Commit the edits as one `wip:` commit. If the project's rules do not let you commit there, run `git add -N .` and write the output of `git diff --binary HEAD` to a patch file outside every worktree.
+3. From your own checkout, run `git branch <topic>-saved <sha>`, with the last commit of that worktree. Your branch keeps the commits after the worktree is gone.
+4. Stop the subagent. Name the saved branch or patch file in the brief of its replacement.
+
+A subagent that wrote nothing, or that used `Workspace: inherit`, needs only step 4.
 
 ## Agent types
 

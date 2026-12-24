@@ -60,7 +60,7 @@ Record a delegated step that you did yourself as `done directly: <reason>`. Do n
 
 **Tracing.** An explorer finds facts and returns file:line findings. It does not judge them. When the question needs judgment, such as why the code works this way or which design fits, answer it yourself from the findings. For a costly decision, ask a second read-only subagent on the `how explainer` role, and leave your own conclusion out of its brief.
 
-**Fresh subagents by default.** Give a fix round, a follow-up, or a retry to a fresh subagent with the original brief, every later directive, and the prior agent's report and branch. Message an idle subagent again only when the work needs state that lives in it, such as its worktree, its uncommitted changes, or a process it still runs.
+**Fresh subagents by default.** Give a fix round, a follow-up, or a retry to a fresh subagent with the original brief, every later directive, and the prior agent's report and branch. Message an idle subagent again only when the work needs state that lives in it, such as its worktree, its uncommitted changes, or a process it still runs. Before you stop the old subagent, save its worktree, per **Stopping a subagent** in `references/spawning.md`.
 
 **Group small edits.** Edits that are ready at the same time and touch the same files go in one brief. Before you brief a fix, check what it touches, including imports and callers, so the brief prevents the follow-up it would otherwise cause.
 

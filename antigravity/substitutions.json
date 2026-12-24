@@ -375,7 +375,7 @@
     {
       "pattern": "with its role, model, and effort, and the delegate that was running it (an agent, or a background Codex command) with its output path. For a compaction notice write it to the path the notice gives, so it survives the summary. Otherwise write it to `~/.claude/flatpaper-stack/handoffs/",
       "files": "^skills/flatpaper-mode/playbooks/pause-safely\\.md$",
-      "replacement": "with its role and model, the subagent that was running it, and its worktree. Write it to `~/.gemini/flatpaper-stack/handoffs/",
+      "replacement": "with its role and model, the subagent that was running it, and the saved branch or patch file that holds its work. Write it to `~/.gemini/flatpaper-stack/handoffs/",
       "rationale": "settings and handoffs live under ~/.gemini/flatpaper-stack; no compaction notice; no Codex"
     },
     {
@@ -707,6 +707,42 @@
       "files": "^skills/flatpaper-mode/scripts/worktree-audit\\.sh$",
       "replacement": "if [ \"${#transcripts[@]}\" -gt 0 ]; then\n\t\tf=$(grep -rlF --include=transcript.jsonl -e",
       "rationale": "transcripts sit in one folder per conversation, not per project; references/transcripts.md owns how to find them"
+    },
+    {
+      "pattern": "Start nothing new, and cancel any nested subagents.",
+      "files": "^skills/flatpaper-mode/playbooks/pause-safely\\.md$",
+      "replacement": "Start nothing new. Tell each nested subagent to stop writing, but do not cancel it yet. Cancelling a subagent deletes its `Workspace: branch` worktree and every uncommitted edit in it.",
+      "rationale": "killing a subagent deletes its worktree, so its work is saved first"
+    },
+    {
+      "pattern": "If the tree is broken, say so in the commit body in one line.",
+      "files": "^skills/flatpaper-mode/playbooks/pause-safely\\.md$",
+      "replacement": "If the tree is broken, say so in the commit body in one line. Then save each nested subagent's `Workspace: branch` worktree. Make a `wip:` commit there, then run `git branch <topic>-saved <its last commit>` from your own checkout. Where the project's rules do not let you commit, run `git add -N .` there and write the output of `git diff --binary HEAD` to a patch file in the folder that step 4 names. Cancel each subagent only after you have saved its work.",
+      "rationale": "killing a subagent deletes its worktree, so its work is saved first"
+    },
+    {
+      "pattern": "Replace a stuck agent at once, without waiting for its stop to land.",
+      "files": "^skills/flatpaper-mode/playbooks/autopilot-full\\.md$",
+      "replacement": "Replace a stuck agent at once. Save its worktree first, per **Stopping a subagent** in `../references/spawning.md`, because stopping the agent deletes the worktree. Do not wait for the agent to answer.",
+      "rationale": "killing a subagent deletes its worktree, so its work is saved first"
+    },
+    {
+      "pattern": "A hold reaches every owner as a zero-writes order.",
+      "files": "^skills/flatpaper-mode/playbooks/autopilot-full\\.md$",
+      "replacement": "A hold reaches every owner as a zero-writes order, sent as a message. Do not stop the owner's subagent, because that deletes its worktree.",
+      "rationale": "killing a subagent deletes its worktree, so its work is saved first"
+    },
+    {
+      "pattern": "Respawn a worker that dropped out once too.",
+      "files": "^skills/swarm/SKILL\\.md$",
+      "replacement": "Respawn a worker that dropped out once too. If the old worker wrote files in its own worktree, save them before you stop it, per **Stopping a subagent** in `../flatpaper-mode/references/spawning.md`.",
+      "rationale": "killing a subagent deletes its worktree, so its work is saved first"
+    },
+    {
+      "pattern": "If a candidate produces no output, proceed with N-1 and note the dropout.",
+      "files": "^skills/arena/SKILL\\.md$",
+      "replacement": "If a candidate produces no output, proceed with N-1 and note the dropout.\n\nDo not stop a candidate before Phase F passes, because stopping it deletes its worktree. If you must stop one earlier, save its work first, per **Stopping a subagent** in `../flatpaper-mode/references/spawning.md`.",
+      "rationale": "killing a subagent deletes its worktree, so its work is saved first"
     },
     {
       "regex": "\\(user-only, so read (?:and follow )?(`[^`]+`)\\)",
