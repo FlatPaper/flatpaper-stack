@@ -39,3 +39,21 @@ To fix what the report names:
 After you edit `sync/upstream.json`, `sync/substitutions.json`, or `models.json`, run `node scripts/sync.mjs <pin-sha>` before you commit. The report header says `config changed`. Commit the config and the written files together.
 
 After the config is committed, a file the sync would still write at the pin blocks the run as `at-pin-write`.
+
+## Antigravity build
+
+`node scripts/build-antigravity.mjs` reads `skills/` and `agents/` and writes the whole plugin to `dist/antigravity/`, which Git ignores. Edit the source, never the output.
+
+| File | Holds |
+|---|---|
+| `antigravity/substitutions.json` | Text changes, in order, in the same form as `sync/substitutions.json`. Without `files`, a rule covers Markdown |
+| `antigravity/replacements/` | Files written by hand because their content differs too much. A `{{source:## Heading}}` line copies that section from the original |
+| `antigravity/build.json` | Why each replacement exists and the hash of its source, the files left out, and the terms that must not survive |
+
+The build writes nothing and names the cause when it finds one of these problems:
+
+- A substitution matches nothing. The source text changed, so update the rule.
+- The source of a replacement changed. Read the change, update the replacement, then run the build with `--accept <path>`.
+- A forbidden term survives. Add a substitution, or add an `allowed` entry with its `why`.
+- A path, role, or agent tool name does not exist.
+- A role in `models.json` has no model in the replacement for `references/spawning.md`.

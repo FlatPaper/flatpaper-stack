@@ -50,6 +50,18 @@ Optional: run `/flatpaper-stack:setup-flatpaper-stack` once to pick a model for 
 
 To add Codex models, install the [model-seats plugin](https://github.com/FlatPaper/model-seats) and its Codex companion. Flatpaper-stack ships no Codex runtime. The model-seats `seat` skill documents how to run seats and configure their sandbox and browser access.
 
+## Use it in Antigravity
+
+The same skills build into a plugin for Google's Antigravity. It has no hooks, Codex seats, or effort levels. A role runs on `inherit`, `flash`, or `pro`, and small jobs run without a subagent.
+
+```bash
+node scripts/build-antigravity.mjs
+agy plugin validate dist/antigravity --strict
+agy plugin install dist/antigravity
+```
+
+Start a new Antigravity conversation, then type `use flatpaper-mode: <goal and done check>`. To update, pull, build, and install again. Details are in [docs/maintaining.md](docs/maintaining.md#antigravity-build).
+
 ## How to use it
 
 ```
