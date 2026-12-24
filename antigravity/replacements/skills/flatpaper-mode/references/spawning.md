@@ -20,11 +20,11 @@ Use `send_message` to steer a running subagent. Use `manage_subagents` to list o
 
 ## Stopping a subagent
 
-Stopping a subagent deletes its `Workspace: branch` worktree and every uncommitted edit in it. Save the work before you stop or replace one:
+Stopping a subagent deletes its `Workspace: branch` worktree and every uncommitted edit in it. Save the work before you stop or replace one. Save each subagent under a name of its own, `<topic>-<subagent>-saved`. `<subagent>` is a short name that no other subagent shares. If that branch or patch file already exists, choose another name and never overwrite it.
 
 1. Send it a message to stop writing. If it does not answer, go on without the answer.
-2. In its worktree, run `git status --short`. Commit the edits as one `wip:` commit. If the project's rules do not let you commit there, run `git add -N .` and write the output of `git diff --binary HEAD` to a patch file outside every worktree.
-3. From your own checkout, run `git branch <topic>-saved <sha>`, with the last commit of that worktree. Your branch keeps the commits after the worktree is gone.
+2. In its worktree, run `git status --short`. Commit the edits as one `wip:` commit. If the project's rules do not let you commit there, run `git add -N .` and write the output of `git diff --binary HEAD` to `<topic>-<subagent>-saved.patch`, in a folder outside every worktree.
+3. From your own checkout, run `git branch <topic>-<subagent>-saved <sha>`, with the last commit of that worktree. Your branch keeps the commits after the worktree is gone.
 4. Stop the subagent. Name the saved branch or patch file in the brief of its replacement.
 
 A subagent that wrote nothing, or that used `Workspace: inherit`, needs only step 4.

@@ -717,8 +717,14 @@
     {
       "pattern": "If the tree is broken, say so in the commit body in one line.",
       "files": "^skills/flatpaper-mode/playbooks/pause-safely\\.md$",
-      "replacement": "If the tree is broken, say so in the commit body in one line. Then save each nested subagent's `Workspace: branch` worktree. Make a `wip:` commit there. Where the project's rules do not let you commit, run `git add -N .` there and write the output of `git diff --binary HEAD` to a patch file in the folder that step 4 names. In both cases, run `git branch <topic>-saved <its last commit>` from your own checkout, so its commits outlive the worktree. Cancel each subagent only after you have saved its work.",
+      "replacement": "If the tree is broken, say so in the commit body in one line. Then save each nested subagent's `Workspace: branch` worktree under a name of its own, `<topic>-<subagent>-saved`. `<subagent>` is a short name that no other subagent shares. Make a `wip:` commit there. Where the project's rules do not let you commit, run `git add -N .` there and write the output of `git diff --binary HEAD` to `<topic>-<subagent>-saved.patch` in the folder that step 4 names. In both cases, run `git branch <topic>-<subagent>-saved <its last commit>` from your own checkout, so its commits outlive the worktree. If that branch or patch file already exists, choose another name and never overwrite it. Cancel each subagent only after you have saved its work.",
       "rationale": "killing a subagent deletes its worktree, so its work is saved first"
+    },
+    {
+      "pattern": "No PR and no push unless you already had one out.",
+      "files": "^skills/flatpaper-mode/playbooks/pause-safely\\.md$",
+      "replacement": "Open no PR. Push only to the branch of a PR that is already out, and only when the user asked for that push or said yes, or a project rule allows it. A request to pause is not that yes. Otherwise keep the commits local, and list them in the note as not pushed.",
+      "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
     },
     {
       "pattern": "Replace a stuck agent at once, without waiting for its stop to land.",
