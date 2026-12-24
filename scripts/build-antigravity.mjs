@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { dirname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const USAGE = "usage: node scripts/build-antigravity.mjs [--accept <replaced path>]...";
+const USAGE = "usage: node scripts/build-antigravity.mjs [--accept <source path>]...";
 const INSTALLED = "~/.gemini/config/plugins/flatpaper-stack/";
 const DESCRIPTION_LIMIT = 1024;
 const BODY_LIMIT = 24_000;
@@ -37,10 +37,19 @@ function readTree(root, dirs) {
   }));
 }
 
-export function loadConfig(root) {
-  const read = (name) => JSON.parse(readFileSync(join(root, "antigravity", name), "utf8"));
-  return { rules: read("substitutions.json").rules, ...read("build.json"), manifest: read("plugin.json") };
+function readConfig(root, name) {
+  return JSON.parse(readFileSync(join(root, "antigravity", name), "utf8"));
 }
+
+function writeConfig(root, name, value) {
+  writeFileSync(join(root, "antigravity", name), `${JSON.stringify(value, null, 2)}\n`);
+}
+
+export function loadConfig(root) {
+  return { rules: readConfig(root, "substitutions.json").rules, ...readConfig(root, "build.json"), manifest: readConfig(root, "plugin.json"), copied: readConfig(root, "copied.json") };
+}
+
+const isExcluded = (exclude, path) => exclude.some(({ regex }) => new RegExp(regex).test(path));
 
 function section(source, heading) {
   const start = source.indexOf(`${heading}\n`);
@@ -72,11 +81,14 @@ export function derive(root) {
   for (const { regex } of config.exclude) {
     if (![...source.keys()].some((path) => new RegExp(regex).test(path))) problems.push(`exclude ${regex} matches no file`);
   }
+  const accepted = new Set(config.copied);
   for (const [path, file] of source) {
-    if (config.exclude.some(({ regex }) => new RegExp(regex).test(path)) || replacements.has(path)) continue;
+    if (isExcluded(config.exclude, path) || replacements.has(path)) continue;
+    if (!accepted.delete(path)) problems.push(`${path}: a new source file; review it, then run with --accept ${path}`);
     const bytes = isText(file.bytes) ? Buffer.from(applyRules(config.rules, path, file.bytes.toString("utf8"), hits)) : file.bytes;
     output.set(path, { ...file, bytes });
   }
+  for (const path of accepted) problems.push(`${path}: listed in copied.json but no longer copied from the source; if that is right, run with --accept ${path}`);
   config.rules.forEach((rule, i) => {
     if (hits[i] === 0) problems.push(`substitution ${i} matches nothing, so its source text changed: ${(rule.pattern ?? rule.regex).slice(0, 120)}`);
   });
@@ -190,12 +202,20 @@ export function write(output, dest) {
 }
 
 export function accept(root, path) {
-  const file = join(root, "antigravity/build.json");
-  const build = JSON.parse(readFileSync(file, "utf8"));
-  if (!build.replacements[path]) throw new BuildError([`${path}: not a replacement in build.json`]);
+  const build = readConfig(root, "build.json");
+  const copied = new Set(readConfig(root, "copied.json"));
   const source = join(root, path);
-  build.replacements[path].source = existsSync(source) ? sha256(readFileSync(source)) : null;
-  writeFileSync(file, `${JSON.stringify(build, null, 2)}\n`);
+  const replaced = build.replacements[path];
+  const known = copied.delete(path);
+  if (replaced) {
+    replaced.source = existsSync(source) ? sha256(readFileSync(source)) : null;
+    writeConfig(root, "build.json", build);
+  } else if (/^(skills|agents)\//.test(path) && existsSync(source) && !isExcluded(build.exclude, path)) {
+    copied.add(path);
+  } else if (!known) {
+    throw new BuildError([`${path}: not a source file, a replacement, or a path in copied.json`]);
+  }
+  writeConfig(root, "copied.json", [...copied].sort());
 }
 
 // Antigravity counts each listed item's name, path, and description. Four characters a token is an estimate.

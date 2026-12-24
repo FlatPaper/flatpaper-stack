@@ -15,7 +15,10 @@
   ],
   "forbidden": [
     {
-      "regex": "ToolSearch|Task(Create|Update|List|Output|Stop)|AskUserQuestion|SendMessage|NotebookEdit|WebFetch|WebSearch|Skill tool|Artifact tool"
+      "regex": "ToolSearch|Task(Create|Update|List|Output|Stop)|AskUserQuestion|SendMessage|NotebookEdit|WebFetch|WebSearch|Skill tool|Artifact tool|TodoWrite|MultiEdit|BashOutput|KillShell|ScheduleWakeup|(Enter|Exit)(Worktree|PlanMode)|Cron(Create|List|Delete)"
+    },
+    {
+      "regex": "\\b(Bash|Agent|Task|Grep|Glob|Monitor|Read|Edit|Write)\\b`? tools?\\b(?! (calls?|outputs?|results?|logs?|names?|docs|definitions?|descriptions?)\\b)|\\bExplore\\b`? (sub)?agents?\\b"
     },
     {
       "regex": "subagent_type|run_in_background|isolation: |general-purpose|`Explore`|`Agent`|Agent subagent"
@@ -27,7 +30,7 @@
       "regex": "flatpaper-stack:[a-z]|(^|[ `])/loop\\b"
     },
     {
-      "regex": "[Cc]odex|model-seats|\\b(sonnet|opus|haiku|fable)\\b"
+      "regex": "[Cc]odex|model-seats|\\b([Ss]onnet|[Oo]pus|[Hh]aiku|[Ff]able)\\b|\\bGPT-?\\d"
     },
     {
       "regex": "\\bhooks?\\b|delegation guard|models\\.json|resolve-models|resolved table|user-only|reasoning level|artifact-d"

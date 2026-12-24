@@ -48,12 +48,14 @@ After the config is committed, a file the sync would still write at the pin bloc
 |---|---|
 | `antigravity/substitutions.json` | Text changes, in order, in the same form as `sync/substitutions.json`. Without `files`, a rule covers Markdown |
 | `antigravity/replacements/` | Files written by hand because their content differs too much. A `{{source:## Heading}}` line copies that section from the original |
+| `antigravity/copied.json` | Every source file that the build copies, with or without text changes. `--accept <path>` adds or removes a line |
 | `antigravity/build.json` | Why each replacement exists and the hash of its source, the files left out, and the terms that must not survive |
 
 The build writes nothing and names the cause when it finds one of these problems:
 
 - A substitution matches nothing. The source text changed, so update the rule.
 - The source of a replacement changed. Read the change, update the replacement, then run the build with `--accept <path>`.
+- A source file appeared or vanished. Read the change, then run the build with `--accept <path>`.
 - A forbidden term survives. Add a substitution, or add an `allowed` entry with its `why`.
 - A path, role, or agent tool name does not exist.
 - A role in `models.json` has no model in the replacement for `references/spawning.md`.

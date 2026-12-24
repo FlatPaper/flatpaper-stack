@@ -20,7 +20,7 @@ after(() => rmSync(work, { recursive: true, force: true }));
 
 function copyOfRepo() {
   const root = mkdtempSync(join(work, "repo-"));
-  for (const path of ["skills", "agents", "antigravity", "models.json", ".claude-plugin", "LICENSE"]) cpSync(join(repo, path), join(root, path), { recursive: true });
+  for (const path of ["skills", "agents", "antigravity", "scripts/build-antigravity.mjs", "models.json", ".claude-plugin", "LICENSE"]) cpSync(join(repo, path), join(root, path), { recursive: true });
   return root;
 }
 
@@ -71,6 +71,45 @@ test("a replaced file whose source is gone fails", () => {
   assert.match(said, /setup-flatpaper-stack\/SKILL\.md: the source file is gone/);
 });
 
+test("an untouched source file that vanishes fails until it is accepted", () => {
+  const gone = ["skills/principle-model-the-domain/SKILL.md", "skills/flatpaper-mode/scripts/watch-pr/cli.ts"];
+  const root = copyOfRepo();
+  for (const path of gone) rmSync(join(root, path));
+  assert.throws(() => derive(root), (e) => gone.every((path) => e.problems.some((p) => p.startsWith(`${path}: listed in copied.json`))));
+  accept(root, gone[1]);
+  assert.throws(() => derive(root), (e) => !e.message.includes(gone[1]) && e.message.includes(gone[0]));
+});
+
+test("a new source file fails until it is accepted", () => {
+  const path = "skills/swarm/notes.md";
+  const root = copyOfRepo();
+  writeFileSync(join(root, path), "A note.\n");
+  assert.throws(() => derive(root), /skills\/swarm\/notes\.md: a new source file/);
+  accept(root, path);
+  assert.ok(derive(root).has(path));
+  rmSync(join(root, path));
+  accept(root, path);
+  derive(root);
+});
+
+test("accept refuses a path that is not a source file", () => {
+  assert.throws(() => accept(copyOfRepo(), "skills/no-such-file.md"), /not a source file/);
+});
+
+test("a failed build exits 1 and leaves dist as it was", () => {
+  const root = copyOfRepo();
+  const build = () => spawnSync("node", [join(root, "scripts/build-antigravity.mjs")], { encoding: "utf8" });
+  assert.equal(build().status, 0);
+  const kept = join(root, "kept");
+  cpSync(join(root, "dist/antigravity"), kept, { recursive: true });
+  rmSync(join(root, "skills/principle-model-the-domain"), { recursive: true });
+  const failed = build();
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /principle-model-the-domain\/SKILL\.md: listed in copied\.json/);
+  execFileSync("diff", ["-r", kept, join(root, "dist/antigravity")]);
+  assert.deepEqual(readdirSync(join(root, "dist")), ["antigravity"]);
+});
+
 test("a substitution whose source text changed fails", () => {
   const said = problemsAfter((root) => edit(root, "skills/swarm/SKILL.md", "Open a task list (`TaskCreate`)", "Open a list"));
   assert.match(said, /substitution \d+ matches nothing/);
@@ -87,6 +126,20 @@ for (const [what, line, expected] of [
     assert.match(problemsAfter((root) => appendFileSync(join(root, "skills/swarm/SKILL.md"), `\n${line}\n`)), expected);
   });
 }
+
+test("Claude-only names in new source text fail", () => {
+  const lines = ["Use Opus.", "Use GPT-5.", "Call the Bash tool.", "Use the `Read` tool.", "Use the Read tool.", "Call the Agent tool.", "Use the Task tool.", "Call TodoWrite.", "Use the Monitor tool.", "Call EnterWorktree.", "Call ExitPlanMode.", "Call CronCreate.", "Spawn an Explore subagent."];
+  const root = copyOfRepo();
+  appendFileSync(join(root, "skills/swarm/SKILL.md"), `${lines.join("\n")}\n`);
+  assert.throws(() => derive(root), (e) => {
+    for (const line of lines) assert.ok(e.problems.some((p) => p.endsWith(`: ${line}`)), `not caught: ${line}`);
+    return true;
+  });
+});
+
+test("ordinary words close to a Claude-only name pass", () => {
+  assert.equal(problemsAfter((root) => appendFileSync(join(root, "skills/swarm/SKILL.md"), "\nRead tool output in full. Edit the task. Monitor the run. Explore the agent's report. Write tooling. Use the read_file tool. Set a cron.\n")), "");
+});
 
 test("a misspelled agent tool fails, because it can hang the subagent", () => {
   const said = problemsAfter((root) => edit(root, "antigravity/substitutions.json", "tools: [read_file, edit_file", "tools: [read_files, edit_file"));
