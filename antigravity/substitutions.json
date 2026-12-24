@@ -717,7 +717,7 @@
     {
       "pattern": "If the tree is broken, say so in the commit body in one line.",
       "files": "^skills/flatpaper-mode/playbooks/pause-safely\\.md$",
-      "replacement": "If the tree is broken, say so in the commit body in one line. Then save each nested subagent's `Workspace: branch` worktree. Make a `wip:` commit there, then run `git branch <topic>-saved <its last commit>` from your own checkout. Where the project's rules do not let you commit, run `git add -N .` there and write the output of `git diff --binary HEAD` to a patch file in the folder that step 4 names. Cancel each subagent only after you have saved its work.",
+      "replacement": "If the tree is broken, say so in the commit body in one line. Then save each nested subagent's `Workspace: branch` worktree. Make a `wip:` commit there. Where the project's rules do not let you commit, run `git add -N .` there and write the output of `git diff --binary HEAD` to a patch file in the folder that step 4 names. In both cases, run `git branch <topic>-saved <its last commit>` from your own checkout, so its commits outlive the worktree. Cancel each subagent only after you have saved its work.",
       "rationale": "killing a subagent deletes its worktree, so its work is saved first"
     },
     {
