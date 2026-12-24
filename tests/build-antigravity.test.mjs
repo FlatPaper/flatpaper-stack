@@ -128,7 +128,7 @@ for (const [what, line, expected] of [
 }
 
 test("Claude-only names in new source text fail", () => {
-  const lines = ["Use Opus.", "Use GPT-5.", "Call the Bash tool.", "Use the `Read` tool.", "Use the Read tool.", "Call the Agent tool.", "Use the Task tool.", "Call TodoWrite.", "Use the Monitor tool.", "Call EnterWorktree.", "Call ExitPlanMode.", "Call CronCreate.", "Spawn an Explore subagent."];
+  const lines = ["Use Opus.", "Use GPT-5.", "Call the Bash tool.", "Use the `Read` tool.", "Use the Read tool.", "Call the Agent tool.", "Use the Task tool.", "Call TodoWrite.", "Use the Monitor tool.", "Call EnterWorktree.", "Call ExitPlanMode.", "Call CronCreate.", "Spawn an Explore subagent.", "Use gpt-5.", "Use GPT 5.", "Make one Bash tool call.", "Read the Bash tool output.", "Split it into two Bash calls.", "Allow Bash(git status).", "Run it with `Bash`.", "Open it with `Read`.", "Count each Read tool call.", "Call TaskGet.", "Use the Workflow tool.", "Spawn a Plan agent.", "Spawn a `Plan` subagent.", "Start in plan mode.", "Leave Plan Mode."];
   const root = copyOfRepo();
   appendFileSync(join(root, "skills/swarm/SKILL.md"), `${lines.join("\n")}\n`);
   assert.throws(() => derive(root), (e) => {
@@ -138,7 +138,7 @@ test("Claude-only names in new source text fail", () => {
 });
 
 test("ordinary words close to a Claude-only name pass", () => {
-  assert.equal(problemsAfter((root) => appendFileSync(join(root, "skills/swarm/SKILL.md"), "\nRead tool output in full. Edit the task. Monitor the run. Explore the agent's report. Write tooling. Use the read_file tool. Set a cron.\n")), "");
+  assert.equal(problemsAfter((root) => appendFileSync(join(root, "skills/swarm/SKILL.md"), "\nRead tool output in full. Edit the task. Monitor the run. Explore the agent's report. Write tooling. Use the read_file tool. Set a cron.\nBash scripts need a shebang. Click `Edit`. The `Read` column is a flag. Plan agent work in slices. Draw the workflow. Tooling for a workflow helps. The plan models the data. Plan the mode switch.\n```bash\ngit status\n```\n")), "");
 });
 
 test("a misspelled agent tool fails, because it can hang the subagent", () => {

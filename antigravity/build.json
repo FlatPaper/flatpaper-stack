@@ -15,10 +15,19 @@
   ],
   "forbidden": [
     {
-      "regex": "ToolSearch|Task(Create|Update|List|Output|Stop)|AskUserQuestion|SendMessage|NotebookEdit|WebFetch|WebSearch|Skill tool|Artifact tool|TodoWrite|MultiEdit|BashOutput|KillShell|ScheduleWakeup|(Enter|Exit)(Worktree|PlanMode)|Cron(Create|List|Delete)"
+      "regex": "ToolSearch|Task(Create|Update|List|Get|Output|Stop)|AskUserQuestion|SendMessage|NotebookEdit|WebFetch|WebSearch|Skill tool|Artifact tool|TodoWrite|MultiEdit|BashOutput|KillShell|ScheduleWakeup|(Enter|Exit)(Worktree|PlanMode)|Cron(Create|List|Delete)"
     },
     {
       "regex": "\\b(Bash|Agent|Task|Grep|Glob|Monitor|Read|Edit|Write)\\b`? tools?\\b(?! (calls?|outputs?|results?|logs?|names?|docs|definitions?|descriptions?)\\b)|\\bExplore\\b`? (sub)?agents?\\b"
+    },
+    {
+      "regex": "\\bBash`? (tools?|calls?)\\b|\\bBash\\(|[a-z,(] `?(Agent|Task|Grep|Glob|Monitor|Read|Edit|Write)`? tools?\\b"
+    },
+    {
+      "regex": "(?<!\\b([Cc]lick|[Pp]ress|[Tt]ap|[Ss]elect|[Cc]hoose) (the )?)`(Bash|Read|Edit|Write|Grep|Glob|Monitor|Task)`(?! (button|label|menu|tab|link|column|field|heading|status|state|type|class|table|component|script)s?\\b)"
+    },
+    {
+      "regex": "\\bWorkflow`? tool\\b|\\bPlan`? (sub)?agent\\b(?! (work|runs|time|briefs)\\b)|\\b[Pp]lan[ -][Mm]ode\\b"
     },
     {
       "regex": "subagent_type|run_in_background|isolation: |general-purpose|`Explore`|`Agent`|Agent subagent"
@@ -30,7 +39,7 @@
       "regex": "flatpaper-stack:[a-z]|(^|[ `])/loop\\b"
     },
     {
-      "regex": "[Cc]odex|model-seats|\\b([Ss]onnet|[Oo]pus|[Hh]aiku|[Ff]able)\\b|\\bGPT-?\\d"
+      "regex": "[Cc]odex|model-seats|\\b([Ss]onnet|[Oo]pus|[Hh]aiku|[Ff]able)\\b|\\b[Gg][Pp][Tt][- ]?\\d"
     },
     {
       "regex": "\\bhooks?\\b|delegation guard|models\\.json|resolve-models|resolved table|user-only|reasoning level|artifact-d"
