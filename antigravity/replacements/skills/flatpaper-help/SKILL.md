@@ -96,7 +96,8 @@ Close calls:
 
 Playbooks are step lists inside flatpaper-mode, not skills. Describing the task picks one, and these phrases name one directly:
 
-- "babysit this pr" or "check on pr 123" runs Babysit. It drives the PR to merge-ready and stops there.
+- "babysit this pr" runs Babysit. It drives the PR to merge-ready and stops there.
+- "check on pr 123" runs Babysit in `check` mode. It reports the PR's status once, and pushes and posts nothing.
 - "land the stack" runs Shipping.
 - "take over this branch" runs Session pickup.
 - "pause safely" runs Pause safely.
