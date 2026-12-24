@@ -823,6 +823,30 @@
       "rationale": "a push, PR, merge, upload, or publish needs the user's request or yes, or a project rule that allows it"
     },
     {
+      "pattern": "so the user's set wins.",
+      "files": "^skills/flatpaper-mode/playbooks/worktree-cleanup\\.md$",
+      "replacement": "so the user's set wins. The audit also reads only Antigravity chats. It cannot see another coding agent, an editor, or a terminal, so it can mark `safe` a worktree that one of them uses. Show the user the worktrees you plan to remove, and get a yes that no other tool uses them. Remove none before that yes.",
+      "rationale": "the audit reads only Antigravity chats, so another tool's worktree can look unused"
+    },
+    {
+      "pattern": "Per Autonomy, clean and merged and not-in-use proceeds.",
+      "files": "^skills/flatpaper-mode/playbooks/worktree-cleanup\\.md$",
+      "replacement": "A worktree proceeds only when it is clean and merged, and the user confirmed in step 2 that nothing uses it.",
+      "rationale": "the audit reads only Antigravity chats, so another tool's worktree can look unused"
+    },
+    {
+      "pattern": "compare with the cross-judge when Phase C ran one.",
+      "files": "^skills/arena/SKILL\\.md$",
+      "replacement": "compare with the cross-judge.",
+      "rationale": "every arena runs a judge here, because the case for skipping it was a missing second vendor"
+    },
+    {
+      "pattern": "(labelled same-family when it was) or that Phase C skipped the judge",
+      "files": "^skills/arena/SKILL\\.md$",
+      "replacement": "(labelled same-family)",
+      "rationale": "every arena runs a judge here, because the case for skipping it was a missing second vendor"
+    },
+    {
       "regex": "\\(user-only, so read (?:and follow )?(`[^`]+`)\\)",
       "replacement": "($1)",
       "rationale": "skills are opened by path here"

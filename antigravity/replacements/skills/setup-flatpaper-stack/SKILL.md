@@ -30,7 +30,7 @@ Only `arena runners` and `interrogate reviewers` take a list, such as `inherit, 
    # Values: inherit, flash, or pro.
    ```
 
-   For **Balanced** with no changes, write no role lines. If the file exists, change only the lines the user chose and keep the rest.
+   A preset replaces every role line in an existing file. Delete the old role lines, write the preset's lines, then apply the single-role changes from step 3. For **Balanced** with no single-role changes, the file has no role lines. If the user named single roles and chose no preset, change only those lines and keep the rest.
 5. Read the file back. Check that each role name is in the role table and that each value is allowed. Antigravity can ask the user before you write under `~/.gemini`.
 
 6. If the project has no scripted way to drive the real app, offer once to make one with the **create-verification-skill** skill (`../create-verification-skill/SKILL.md`). If code there has a race or an invariant that tests rarely reach, offer the **create-formal-verification-skill** skill (`../create-formal-verification-skill/SKILL.md`) once too. Drop both on a no.
