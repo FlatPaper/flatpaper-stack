@@ -78,22 +78,27 @@ test("the Codex hook adds Codex routing and model roles without the plugin root 
   mkdirSync(bin);
   symlinkSync(process.execPath, join(bin, "node"));
   for (const command of ["dirname", "sed"]) symlinkSync(join("/usr/bin", command), join(bin, command));
-  const runCodexHook = () => execFileSync(join(root, "hooks/session-start.sh"), ["codex"], {
+  const runCodexHook = (source) => execFileSync(join(root, "hooks/session-start.sh"), ["codex"], {
     cwd: home,
     env: { PATH: bin, HOME: home },
-    input: JSON.stringify({ hook_event_name: "SessionStart", source: "compact", cwd: home }),
+    input: JSON.stringify({ hook_event_name: "SessionStart", source, cwd: home }),
     encoding: "utf8",
   });
-  const out = runCodexHook();
+  const out = runCodexHook("compact");
   assert.match(out, /Invoke the `\$flatpaper-stack:flatpaper-mode` skill/);
   assert.match(out, /User instructions \(AGENTS\.md, direct requests\) take precedence\./);
   assert.doesNotMatch(out, /`\/?flatpaper-stack:flatpaper-mode`|TaskList/);
+  assert.match(out, /This session was just compacted\..*`\$flatpaper-stack:flatpaper-mode`.*`update_plan`/);
   assert.ok(out.includes(heading));
-  assert.match(out, /^trivial edits: none  \[none\]$/m);
-  assert.match(out, /^skipped trivial edits: claude\/haiku:medium .*needs the Claude CLI on PATH$/m);
+  const { roles } = JSON.parse(readFileSync(join(root, "models.json"), "utf8"));
+  const expected = roles.map(({ role, default: refs }) =>
+    `${role}: ${refs.map((ref) => ref.replace(/^claude\/[^:]+:/, "parent:")).join(", ") || "none"}  [bundled]`);
+  assert.deepEqual(out.split(heading)[1].trimEnd().split("\n"), expected);
+  assert.match(out, /^trivial edits: parent:medium  \[bundled\]$/m);
 
   writeFileSync(join(bin, "claude"), "#!/bin/sh\nexit 1\n", { mode: 0o700 });
-  assert.match(runCodexHook(), /^trivial edits: claude\/haiku:medium  \[bundled\]$/m);
+  assert.equal(runCodexHook("compact"), out);
+  assert.doesNotMatch(runCodexHook("startup"), /This session was just compacted/);
 });
 
 test("session hook: off silences the Codex hook too", () => {

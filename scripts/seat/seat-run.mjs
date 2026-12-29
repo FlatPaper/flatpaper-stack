@@ -8,7 +8,7 @@ import { PROVIDERS } from "./providers/index.mjs";
 /** @typedef {"read-only" | "write"} Mode */
 /** @typedef {{ provider: string; cwd: string; model: string; effort: string; promptFile: string; mode: Mode; agentFile?: string }} SeatRequest */
 /** @typedef {SeatRequest & { combinedPromptFile: string; logFile: string }} Prepared */
-/** @typedef {{ command: string; args: string[]; cwd?: string; env?: NodeJS.ProcessEnv; stdinFile?: string } & ({ answerFile: string } | { parseStdout(stdout: string): string })} Launch */
+/** @typedef {{ command: string; args: string[]; cwd?: string; env?: NodeJS.ProcessEnv; stdinFile?: string } & ({ answerFile: string } | { parseStdout(stdout: string): string | null })} Launch */
 /** @typedef {{ launch(req: Prepared): Launch }} Provider */
 
 /** @returns {never} */
@@ -124,7 +124,9 @@ async function runOnce(launch, logFile) {
     if ("answerFile" in launch) return { code, answer: readAnswer(launch.answerFile) };
     const stdout = Buffer.concat(chunks);
     appendFileSync(logFile, stdout);
-    return { code, answer: launch.parseStdout(stdout.toString("utf8")) };
+    const answer = launch.parseStdout(stdout.toString("utf8"));
+    if (answer === null && code === 0) throw new Error(`invalid ${launch.command} result envelope`);
+    return { code, answer: answer ?? "" };
   } finally {
     for (const signal of signals) process.off(signal, forward);
   }

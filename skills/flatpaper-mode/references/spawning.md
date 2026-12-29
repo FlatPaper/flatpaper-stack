@@ -77,11 +77,11 @@ The runner prints only the final answer on stdout. It prints `seat progress log:
 [seat] end status=<completed|failed> exit=<code>
 ```
 
-An unknown provider or invalid runner arguments exit 2. The runner passes through a nonzero child exit code. Codex also exits 2 for argument errors, which can happen when an outdated Codex CLI rejects a flag.
+An unknown provider or invalid runner arguments exit 2. The runner passes through a nonzero child exit code unless Claude reports an error envelope. Codex also exits 2 for argument errors, which can happen when an outdated Codex CLI rejects a flag.
 
 On a non-zero exit, read the end of the seat log for the cause.
 
-If the child exits 0 with an empty answer, the runner logs `[seat] empty answer; retrying once` and runs it again. If the retry also exits 0 with an empty answer, the runner exits 3 and adds `reason=empty-answer` to the end marker. Treat exit 3 as a failed spawn and use the caller's fallback.
+If the child exits 0 with an empty answer, the runner logs `[seat] empty answer; retrying once` and runs it again. For Claude, only a parsed result with `is_error: false` and a blank `result` counts as an empty answer. If the retry also exits 0 with an empty answer, the runner exits 3 and adds `reason=empty-answer` to the end marker. Treat exit 3 as a failed spawn and use the caller's fallback.
 
 ### Codex sandbox
 
@@ -99,9 +99,13 @@ node "<plugin>/scripts/seat/seat-run.mjs" claude <cwd> <alias> <effort> <prompt-
 
 Pass `default` to use the CLI's configured model.
 
-The runner starts `claude -p --output-format json` in `<cwd>` and sends the combined prompt on stdin. It returns the JSON `result` as the answer. A missing result or `is_error: true` counts as an empty answer. The seat log retains the raw JSON.
+The runner starts `claude -p --output-format json` in `<cwd>` and sends the combined prompt on stdin. It returns the JSON `result` as the answer on success. An envelope with `is_error: true` exits 1 and prints its `subtype` and `result` to stderr when present. A zero exit with an invalid envelope also exits 1. The seat log retains the raw JSON.
 
-Read-only seats use `--permission-mode plan`. Write seats use `--permission-mode acceptEdits` and pre-approve `Bash`, `Read`, `Edit`, `Write`, `Grep`, and `Glob`. Both modes deny calls that would prompt with `--permission-prompts none`. These are Claude tool permissions. Use a separate sandbox if you need to enforce filesystem isolation.
+Read-only seats use `--permission-mode plan` and `--disallowed-tools Edit,Write,NotebookEdit`. The deny list takes precedence over allow rules for those tools. Plan mode applies Claude tool permissions. Use a separate sandbox if you need filesystem isolation for read-only seats.
+
+Write seats use `--permission-mode acceptEdits` and pre-approve `Bash`, `Read`, `Edit`, `Write`, `Grep`, and `Glob`. The runner enables Claude's [Bash sandbox](https://code.claude.com/docs/en/sandboxing) with `--settings`. The sandbox limits Bash writes and network access according to Claude's sandbox settings. It refuses to fall back to unsandboxed Bash when the sandbox is unavailable or blocks a command. Existing sandbox exceptions and managed settings still apply.
+
+Both modes deny calls that would prompt with `--permission-prompts none` and disable session persistence with `--no-session-persistence`.
 
 The runner disables the delegation guard and PR gate in the Claude child by setting `FLATPAPER_DELEGATION_GUARD=off` and `FLATPAPER_PR_GATE=off`. The parent keeps its settings.
 

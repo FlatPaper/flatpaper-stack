@@ -4,7 +4,9 @@
 
 The Codex marketplace at `.agents/plugins/marketplace.json` points to the repository root. Codex loads the shared `skills/` and its `SessionStart` hook through `.codex-plugin/plugin.json`. Keep the `version` in `.codex-plugin/plugin.json` and `.claude-plugin/plugin.json` in sync.
 
-`hooks/codex-hooks.json` runs `hooks/session-start.sh codex`. The script passes `--codex-parent` to the model resolver. Codex adds the command's plain stdout to the session context. The [Codex tool mapping](../skills/flatpaper-mode/references/codex-tools.md) covers tool names, model routing, and the steps that still require Claude Code.
+`hooks/codex-hooks.json` runs `hooks/session-start.sh codex`. The script passes `--codex-parent` to the model resolver. On the `compact` source, the hook also prints the reminder from `hooks/session-compact-context.md` with Codex tool names. Codex adds the command's plain stdout to the session context. The [Codex tool mapping](../skills/flatpaper-mode/references/codex-tools.md) covers tool names, model routing, and the steps that still require Claude Code.
+
+When you change `disable-model-invocation` in a skill's frontmatter, run `node scripts/sync-codex-skill-policies.mjs`. The script keeps `agents/openai.yaml` in sync so those skills also require explicit invocation in Codex.
 
 ## Model defaults
 

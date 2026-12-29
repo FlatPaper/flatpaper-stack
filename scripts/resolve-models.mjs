@@ -145,7 +145,8 @@ export function loadModelTable({ cwd, home, pathEnv, codexParent }) {
   const catalogText = readFileSync(path, "utf8");
   const catalog = parseCatalog(catalogText);
   const bundled = { source: "bundled", path, lines: new Map([...catalog.roles].map(([name, role]) =>
-    [name, { refs: role.value, source: "bundled", path,
+    [name, { refs: role.value.map((ref) => codexParent && ref.provider === "claude" ? { provider: "parent", effort: ref.effort } : ref),
+      source: "bundled", path,
       lineNo: catalogText.slice(0, catalogText.indexOf(JSON.stringify(name))).split("\n").length }])) };
   const root = repoRoot(cwd);
   const layers = [bundled, readLayer(join(home, ".claude/flatpaper-stack/models.md"), "user")];

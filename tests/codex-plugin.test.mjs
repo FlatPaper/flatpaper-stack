@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accessSync, constants, readFileSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -38,4 +38,21 @@ test("flatpaper-mode points Codex sessions to its tool mapping", () => {
   const mapping = "references/codex-tools.md";
   assert.match(read(`${skill}/SKILL.md`), /On Codex, read \[.+\]\(references\/codex-tools\.md\) first\./);
   assert.ok(statSync(join(root, skill, mapping)).isFile());
+});
+
+test("only skills marked disable-model-invocation opt out of implicit Codex invocation", () => {
+  const skills = readdirSync(join(root, "skills"), { withFileTypes: true });
+  const expected = [];
+  const actual = [];
+  for (const { name } of skills.filter((entry) => entry.isDirectory())) {
+    const skill = `skills/${name}/SKILL.md`;
+    if (!existsSync(join(root, skill))) continue;
+    const [, frontmatter] = read(skill).split(/^---\r?$/m);
+    if (/^disable-model-invocation:\s*true\s*$/m.test(frontmatter)) expected.push(name);
+    const path = `skills/${name}/agents/openai.yaml`;
+    if (!existsSync(join(root, path))) continue;
+    actual.push(name);
+    assert.equal(read(path), "policy:\n  allow_implicit_invocation: false\n", path);
+  }
+  assert.deepEqual(actual.sort(), expected.sort());
 });

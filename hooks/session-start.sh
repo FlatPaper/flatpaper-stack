@@ -6,9 +6,18 @@ if [ -r "$models" ] && grep -qiE '^[[:space:]]*session hook:[[:space:]]*off[[:sp
   exit 0
 fi
 if [ "${1:-}" = codex ]; then
-  set -- --codex-parent
   plugin_root="${CLAUDE_PLUGIN_ROOT:-$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)}"
-  sed 's/flatpaper-stack:flatpaper-mode/$flatpaper-stack:flatpaper-mode/g; s/CLAUDE\.md, AGENTS\.md/AGENTS.md/g' "$plugin_root/hooks/session-start-context.md"
+  set -- "$plugin_root/hooks/session-start-context.md"
+  if [ ! -t 0 ] && node -e '
+    const { readFileSync } = require("node:fs");
+    try { process.exitCode = JSON.parse(readFileSync(0, "utf8")).source === "compact" ? 0 : 1; }
+    catch { process.exitCode = 1; }
+  ' 2>/dev/null; then
+    set -- "$@" "$plugin_root/hooks/session-compact-context.md"
+  fi
+  sed -e "s/flatpaper-stack:flatpaper-mode/\$flatpaper-stack:flatpaper-mode/g" \
+    -e 's/CLAUDE\.md, AGENTS\.md/AGENTS.md/g' -e "s/call TaskList/use \`update_plan\`/" "$@"
+  set -- --codex-parent
 else
   plugin_root="$CLAUDE_PLUGIN_ROOT"
   cat "$plugin_root/hooks/session-start-context.md"
