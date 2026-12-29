@@ -3,7 +3,7 @@
 Paste the prompt below into a Claude Code session. It installs flatpaper-stack and writes `~/.claude/flatpaper-stack/models.md` from one of two presets:
 
 - **claude-only**: every role runs on Claude. Sized for Pro and Max 5x plans.
-- **claude-codex**: Codex GPT models write code and explore, and Claude reviews. Needs a ChatGPT account for Codex, and installs the Codex plugin and model-seats.
+- **claude-codex**: Codex GPT models write code and explore, and Claude reviews. Needs a ChatGPT account and the Codex CLI.
 
 The prompt checks that each model in the chosen preset answers before it writes the file. The presets come from bake-offs run on 2026-12-15 and 2026-12-16 against merged changes with known answers.
 
@@ -16,21 +16,14 @@ Set up my Claude Code to match FlatPaper's agent setup with flatpaper-stack. Cla
 2. Check prerequisites: `node --version` (Node 18 or newer) and `npm --version`. If either is missing, stop and tell me how to install it.
 3. **claude-codex only.** Install Codex and log in:
    - `npm install -g @openai/codex` (skip if `codex --version` already works)
-   - Ask me to run `! codex login` myself; wait until I say it finished.
+   - Ask me to run `! codex login` and wait for me to confirm it finished.
    - If `~/.codex/config.toml` sets `model_provider = "ramp-router"`, tell me and ask before changing it.
-4. Install the plugins at user scope. Both presets:
+4. Install flatpaper-stack at user scope for either preset.
    ```
    claude plugin marketplace add FlatPaper/flatpaper-stack
    claude plugin install flatpaper-stack@flatpaper-stack --scope user
    ```
-   **claude-codex only**, also:
-   ```
-   claude plugin marketplace add FlatPaper/codex-plugin-cc
-   claude plugin install codex@openai-codex --scope user
-   claude plugin marketplace add FlatPaper/model-seats
-   claude plugin install model-seats@model-seats --scope user
-   ```
-   Then tell me to run `/reload-plugins`. For claude-codex, also tell me to run `/codex:setup` and confirm it reports Codex ready and logged in.
+   Tell me to run `/reload-plugins`.
 5. Check that I can use every model in my preset before writing anything:
    - Claude models: run `claude -p --model <name> "reply with OK"` for `haiku`, `sonnet`, `opus` and `fable`.
    - **claude-codex only**, Codex models: run `codex exec --skip-git-repo-check -m <name> "reply with OK"` for `gpt-6.2-sol`, `gpt-6.3-astra`, `gpt-6.1-terra` and `gpt-6-luna`.
@@ -94,7 +87,13 @@ Set up my Claude Code to match FlatPaper's agent setup with flatpaper-stack. Cla
    swarm hard workers: codex/gpt-6.2-sol:high
    interrogate reviewers: claude/opus:high, codex/gpt-6.2-sol:high
    ```
-7. Tell me to start a fresh Claude Code session. Its start-up hook should print "Resolved flatpaper-stack models" with the lines above. **claude-codex only**: then use the `model-seats:seat` skill to run a read-only Codex seat on `gpt-6.2-sol` that replies "OK", and confirm it appears in the model-seats pane (`/model-seats` opens it).
+7. Tell me to start a fresh Claude Code session. Its startup hook should print "Resolved flatpaper-stack models" with the lines above. For **claude-codex**, verify the bundled runner per `skills/flatpaper-mode/references/spawning.md`. Write a temporary brief with the required `worker.md` first line and ask for the reply `OK`.
+   For `<plugin>`, use the flatpaper-stack `installPath` from `claude plugin list --json`.
+   You can also use `~/.claude/plugins/cache/flatpaper-stack/flatpaper-stack/<version>` with the installed version.
+   Substitute the current project directory for `<cwd>` and the temporary brief path for `<brief>`. Confirm the runner exits 0 and prints `OK` on stdout.
+   ```sh
+   "<plugin>/scripts/seat/seat-run.mjs" codex "<cwd>" gpt-6.2-sol medium "<brief>" read-only
+   ```
 
 Finish with a short table: each step, done or failed, and anything I still need to do by hand.
 ````

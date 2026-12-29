@@ -38,7 +38,7 @@
     {
       "pattern": "subagent_type: \"comment-sicko\"",
       "replacement": "subagent_type: \"flatpaper-stack:comment-sicko\"",
-      "rationale": "Claude Code dispatches plugin agents by their namespaced name; spawning.md maps the same agent to a Codex prompt path through model-seats"
+      "rationale": "Claude Code dispatches plugin agents by their namespaced name. spawning.md maps the same agent to a prompt path for the bundled seat runner."
     },
     {
       "regex": "\\bpoteto-mode\\b",
