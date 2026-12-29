@@ -61,7 +61,9 @@ codex plugin marketplace add FlatPaper/flatpaper-stack
 codex plugin add flatpaper-stack@flatpaper-stack
 ```
 
-Start a new Codex session and type `$flatpaper-mode` to select `flatpaper-stack:flatpaper-mode` from the skill picker. Review and trust the `SessionStart` hook with `/hooks` to load routing and the resolved model table automatically. See [Run flatpaper-stack in Codex](skills/flatpaper-mode/references/codex-tools.md) for tool mappings and model routing. Run `$setup-flatpaper-stack` in Codex to choose role models.
+Then trust the plugin hooks. Start `codex`, run `/hooks`, and trust the flatpaper-stack hooks. Until you do, Codex skips them without a warning. The model table, the helper check, and the PR check do not run. Hooks need trusting again after a plugin update changes them.
+
+Start a new Codex session and type `$flatpaper-mode` to select `flatpaper-stack:flatpaper-mode` from the skill picker. Review and trust the plugin hooks with `/hooks`. `SessionStart` loads the resolved model table and routing. `PreToolUse` runs the helper check and PR check during flatpaper-mode. See [Run flatpaper-stack in Codex](skills/flatpaper-mode/references/codex-tools.md) for tool mappings and model routing. Run `$setup-flatpaper-stack` in Codex to choose role models.
 
 ## How to use it
 

@@ -109,7 +109,24 @@ For write seats, the runner also enables Claude's [Bash sandbox](https://code.cl
 
 Both modes deny calls that would prompt with `--permission-prompts none` and disable session persistence with `--no-session-persistence`.
 
-The runner disables the delegation guard and PR gate in the Claude child by setting `FLATPAPER_DELEGATION_GUARD=off` and `FLATPAPER_PR_GATE=off`. The parent keeps its settings.
+The runner disables the delegation guard and PR gate in each Codex or Claude child by setting `FLATPAPER_DELEGATION_GUARD=off` and `FLATPAPER_PR_GATE=off`. The parent keeps its settings.
+
+## Shell limits in the main session
+
+Use literal paths for write targets and directory changes. Use the session scratchpad, the temp directory, or `.agent/` for briefs and continuity. A repository folder named `scratchpad/` follows the product-file rules. Delegate `git apply` when it writes files. The hook allows read-only checks such as `git apply --check` and `git apply --stat`.
+
+### Shell check limits
+
+The delegation guard checks shell command text for accidental edits by a cooperative agent. It is not a sandbox. It does not follow these forms reliably.
+
+- Code passed to interpreters such as `python -c` or `node -e`, and commands passed to `eval`.
+- Shell reassignment of `HOME`, `TMPDIR`, or `PWD`.
+- Conditional or piped `cd`.
+- Brace and glob expansion in targets.
+- `sed` `w` commands.
+- Combined short options for wrappers such as `env`, `sudo`, or `xargs`.
+
+Follow the delegation rules when a script reads large files or writes product files.
 
 ## Effort
 

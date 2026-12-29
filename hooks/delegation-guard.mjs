@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
-import { homedir } from "node:os";
-import { basename, dirname, extname, join, resolve } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { loadModelTable } from "../scripts/resolve-models.mjs";
 import { EFFORTS } from "../scripts/stamp-models.mjs";
+import { readHookEvent } from "./hook-event.mjs";
 import { modeActive } from "./mode-scan.mjs";
+import { LINE_LIMIT, shellAccess } from "./shell-files.mjs";
 
 const EDIT_REASON = "Delegate this edit to a subagent on the step's role in the models file (trivial edits for cleanup)";
 const LOOKUP_REASON = "Delegate this lookup to a read-only `how explorer` seat per references/spawning.md, or read a bounded range with limit";
@@ -23,8 +25,11 @@ function targetPath(cwd, path) {
   return join(realpathSync(existing), ...missing);
 }
 
-function productFile(path) {
-  let cwd = dirname(path);
+function productFile(path, { isCodex, scratchpad }) {
+  if (path === "/dev" || path.startsWith("/dev/")) return false;
+  path = targetPath(process.cwd(), path);
+  if (path === "/dev" || path.startsWith("/dev/")) return false;
+  let cwd = statSync(path, { throwIfNoEntry: false })?.isDirectory() ? path : dirname(path);
   while (!existsSync(cwd)) cwd = dirname(cwd);
   const git = (...args) => {
     const result = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 2000 });
@@ -33,7 +38,16 @@ function productFile(path) {
   };
   const tree = git("rev-parse", "--show-toplevel");
   if (tree.status !== 0) return false;
-  if (path === join(realpathSync(tree.stdout.trim()), "todo.md")) return false;
+  const root = realpathSync(tree.stdout.trim());
+  const local = relative(root, path);
+  if (!local) return true;
+  if (local === "todo.md" || local.split(sep)[0] === ".agent") return false;
+  const scratch = [tmpdir(), scratchpad, !isCodex && process.env.CLAUDE_CODE_TMPDIR];
+  if (scratch.some((dir) => {
+    if (typeof dir !== "string" || !isAbsolute(dir)) return false;
+    const temp = targetPath(root, dir);
+    return temp.startsWith(root + sep) && (path === temp || path.startsWith(temp + sep));
+  })) return false;
   const ignored = git("check-ignore", "--quiet", "--", path);
   if (ignored.status > 1) throw new Error("Git ignore check failed");
   return ignored.status === 1;
@@ -130,7 +144,7 @@ function broadSearch(command) {
   return recursiveSearch(command);
 }
 
-function agentDenyReason({ prompt, model, effort }, table) {
+function agentDenyReason({ prompt, model, effort }, table, isCodex) {
   const override = /^Model override: \S/m.test(prompt);
   const role = /^Role: (.+)$/m.exec(prompt)?.[1].trim();
   if (!role && !override) return "Add Role: <role> using a role from the table, or Model override: <reason> when the user named the model, the task needs Claude-only tools, or references/spawning.md sends the spawn to a fallback";
@@ -147,27 +161,31 @@ function agentDenyReason({ prompt, model, effort }, table) {
     return;
   }
 
-  const agentRefs = refs.filter(({ provider }) => provider === "claude" || provider === "parent");
+  const provider = isCodex ? "codex" : "claude";
+  const agentRefs = refs.filter((ref) => ref.provider === provider || ref.provider === "parent");
   if (agentRefs.length === 0) {
-    const route = refs.some(({ provider }) => provider === "codex")
-      ? "runs as a Codex seat per references/spawning.md"
-      : "has no Claude or parent model in the resolved table";
-    return `Role ${key} ${route}. Add Model override: <reason> when the task needs Claude-only tools or references/spawning.md sends the spawn to a fallback`;
+    const own = isCodex ? "Codex" : "Claude";
+    const other = isCodex ? "Claude" : "Codex";
+    const route = refs.some((ref) => ref.provider === other.toLowerCase())
+      ? `runs as a ${other} seat per references/spawning.md`
+      : `has no ${own} or parent model in the resolved table`;
+    return `Role ${key} ${route}. Add Model override: <reason> when the user named the model, the task needs Claude-only tools or references/spawning.md sends the spawn to a fallback`;
   }
 
-  const matches = agentRefs.some((ref) => rank >= EFFORTS.indexOf(ref.effort) && (ref.provider === "parent"
+  const inheritsModel = (ref) => ref.provider === "parent" || (isCodex && ["default", "matched"].includes(ref.model));
+  const matches = agentRefs.some((ref) => rank >= EFFORTS.indexOf(ref.effort) && (inheritsModel(ref)
     ? model == null
-    : model === ref.model || (typeof model === "string" && model.startsWith("claude-") && model.includes(ref.model))));
+    : model === ref.model || (!isCodex && typeof model === "string" && model.startsWith("claude-") && model.includes(ref.model))));
   if (matches) return;
   const expected = agentRefs.map((ref) => {
-    const model = ref.provider === "parent" ? "the parent model (omit model)" : `model ${ref.model}`;
+    const model = inheritsModel(ref) ? "the parent model (omit model)" : `model ${ref.model}`;
     return `${model} with effort ${ref.effort} or above`;
   });
   return `Role ${key} expects ${expected.join(" or ")}`;
 }
 
-function largeRead(path, input) {
-  if (input.limit != null || MEDIA.has(extname(path).toLowerCase())) return false;
+function largeRead(path, limit, maxLines = LINE_LIMIT) {
+  if (limit != null || MEDIA.has(extname(path).toLowerCase())) return false;
   if (!statSync(path).isFile()) return false;
   const fd = openSync(path, "r");
   try {
@@ -180,7 +198,7 @@ function largeRead(path, input) {
       const chunk = bytes.subarray(0, count);
       for (let i = 0; i < count; i++) {
         if (chunk[i] === 0) return false;
-        if (atStart && ++lines > 300) {
+        if (atStart && ++lines > maxLines) {
           decoder.decode(chunk.subarray(0, i));
           return true;
         }
@@ -190,39 +208,55 @@ function largeRead(path, input) {
     }
     decoder.decode();
     return false;
+  } catch (error) {
+    if (error.code !== "ERR_ENCODING_INVALID_ENCODED_DATA") throw error;
+    return false;
   } finally {
     closeSync(fd);
   }
 }
 
+function shellDenyReason(command, event) {
+  if (typeof command !== "string") return;
+  const { cwd, isCodex } = event;
+  const match = broadSearch(command);
+  if (match) {
+    const oneFile = isCodex ? "To search one file, pass its path to grep" : "To search one file, use the Grep tool with that file's path";
+    const guidance = match === "recursive grep" || match === "recursive ls"
+      ? `The recursive flag is one of the matched command's own arguments. ${oneFile}`
+      : `The guard matches words anywhere in the command. If the word is in a commit message or PR body, write the text to a file and pass it with \`git commit -F <file>\` or \`--body-file <file>\`. ${isCodex ? "Use `apply_patch` to write to a temporary path. " : ""}${oneFile}. If two commands in one line tripped this, run them as separate ${isCodex ? "shell" : "Bash"} calls`;
+    return `Matched ${match}. ${LOOKUP_REASON}. ${guidance}`;
+  }
+  const { writes, unboundedReads, unknownTarget } = shellAccess(command, cwd, isCodex);
+  if (unknownTarget) return `${EDIT_REASON}. The guard could not determine a write target or working directory. Use literal paths. Delegate patches when the file targets are unknown`;
+  if (writes.some((path) => productFile(path, event))) return EDIT_REASON;
+  if (unboundedReads.some(({ path, lineLimit }) => existsSync(path) && largeRead(path, undefined, lineLimit))) {
+    return `${LOOKUP_REASON}. Pass a bounded range of at most ${LINE_LIMIT} lines to sed, head, or tail`;
+  }
+}
+
 function main() {
-  const input = JSON.parse(readFileSync(0, "utf8"));
-  if (input.agent_id != null || process.env.FLATPAPER_DELEGATION_GUARD === "off" || !modeActive(input)) return;
-  const tool = input.tool_input;
+  const event = readHookEvent();
+  const { action, cwd, delegate, isCodex } = event;
+  if (!action || delegate || process.env.FLATPAPER_DELEGATION_GUARD === "off" || !modeActive(event)) return;
   let reason;
-  if (["Edit", "Write", "NotebookEdit"].includes(input.tool_name)) {
-    if (productFile(targetPath(input.cwd, tool.file_path ?? tool.notebook_path))) reason = EDIT_REASON;
-  } else if (input.tool_name === "Bash") {
-    const match = broadSearch(tool.command);
-    if (match) {
-      const oneFile = "To search one file, use the Grep tool with that file's path";
-      const guidance = match === "recursive grep" || match === "recursive ls"
-        ? `The recursive flag is one of the matched command's own arguments. ${oneFile}`
-        : `The guard matches words anywhere in the command. If the word is in a commit message or PR body, write the text to a file and pass it with \`git commit -F <file>\` or \`--body-file <file>\`. ${oneFile}. If two commands in one line tripped this, run them as separate Bash calls`;
-      reason = `Matched ${match}. ${LOOKUP_REASON}. ${guidance}`;
-    }
-  } else if (input.tool_name === "Read") {
-    if (largeRead(targetPath(input.cwd, tool.file_path), tool)) reason = LOOKUP_REASON;
-  } else if (input.tool_name === "Grep") {
-    if (tool.path == null || statSync(targetPath(input.cwd, tool.path)).isDirectory()) reason = LOOKUP_REASON;
-  } else if (input.tool_name === "Agent" && tool.subagent_type === "flatpaper-stack:flatpaper-agent") {
-    const { table } = loadModelTable({ cwd: input.cwd, home: homedir() });
-    reason = agentDenyReason(tool, table);
+  if (action.kind === "edit") {
+    if (action.unknownTarget) reason = `${EDIT_REASON}. The patch has no recognized file paths`;
+    else if (action.paths.some((path) => typeof path === "string" && productFile(resolve(cwd, path), event))) reason = EDIT_REASON;
+  } else if (action.kind === "shell") {
+    reason = shellDenyReason(action.command, event);
+  } else if (action.kind === "read") {
+    if (largeRead(targetPath(cwd, action.path), action.limit)) reason = LOOKUP_REASON;
+  } else if (action.kind === "grep") {
+    if (action.path == null || statSync(targetPath(cwd, action.path)).isDirectory()) reason = LOOKUP_REASON;
+  } else if (action.kind === "spawn") {
+    const { table } = loadModelTable({ cwd, home: homedir(), codexParent: isCodex });
+    reason = agentDenyReason(action, table, isCodex);
   }
   if (reason) console.log(JSON.stringify({ hookSpecificOutput: {
     hookEventName: "PreToolUse",
     permissionDecision: "deny",
-    permissionDecisionReason: `${reason}. Only a human can turn the guard off, by starting Claude Code with FLATPAPER_DELEGATION_GUARD=off or setting it in the settings env.`,
+    permissionDecisionReason: `${reason}. Only a human can turn the guard off, by starting ${isCodex ? "Codex" : "Claude Code"} with FLATPAPER_DELEGATION_GUARD=off${isCodex ? "" : " or setting it in the settings env"}.`,
   } }));
 }
 

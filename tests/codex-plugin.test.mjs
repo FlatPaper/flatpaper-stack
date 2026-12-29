@@ -16,10 +16,9 @@ test("Codex and Claude Code package the same version of flatpaper-stack", () => 
   assert.ok(statSync(join(root, codex.skills, "flatpaper-mode/SKILL.md")).isFile());
 });
 
-test("the Codex plugin registers an executable SessionStart hook only", () => {
+test("the Codex plugin registers an executable SessionStart hook", () => {
   const { hooks: hookPath } = JSON.parse(read(".codex-plugin/plugin.json"));
   const { hooks } = JSON.parse(read(hookPath));
-  assert.deepEqual(Object.keys(hooks), ["SessionStart"]);
   assert.equal(hooks.SessionStart.length, 1);
   const [{ matcher, hooks: commands }] = hooks.SessionStart;
   assert.equal(commands.length, 1);
@@ -55,4 +54,29 @@ test("only skills marked disable-model-invocation opt out of implicit Codex invo
     assert.equal(read(path), "policy:\n  allow_implicit_invocation: false\n", path);
   }
   assert.deepEqual(actual.sort(), expected.sort());
+});
+
+test("the Codex plugin registers both guards on the expected hook names", () => {
+  const { hooks: hookPath } = JSON.parse(read(".codex-plugin/plugin.json"));
+  const { hooks } = JSON.parse(read(hookPath));
+  for (const { hooks: handlers } of hooks.PreToolUse) {
+    for (const handler of handlers) {
+      assert.equal(handler.timeout, 5);
+      assert.equal(Object.hasOwn(handler, "timeoutSec"), false);
+    }
+  }
+  for (const [name, expected] of [
+    ["Bash", ["pr-gate", "delegation-guard"]],
+    ["apply_patch", ["delegation-guard"]],
+    ["spawn_agent", ["delegation-guard"]],
+    ["collaborationspawn_agent", ["delegation-guard"]],
+    ["multi_agent_v1spawn_agent", ["delegation-guard"]],
+    ["any_prefixspawn_agent", ["delegation-guard"]],
+    ["spawn_agent_return", []],
+    ["write_stdin", ["pr-gate", "delegation-guard"]],
+  ]) {
+    const commands = hooks.PreToolUse.filter(({ matcher }) => new RegExp(`^(?:${matcher})$`).test(name))
+      .flatMap((group) => group.hooks.map(({ command }) => command));
+    assert.deepEqual(commands, expected.map((hook) => `node "\${CLAUDE_PLUGIN_ROOT}/hooks/${hook}.mjs"`));
+  }
 });

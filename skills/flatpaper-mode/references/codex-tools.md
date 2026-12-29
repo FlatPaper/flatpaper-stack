@@ -39,8 +39,16 @@ From a sandboxed Codex session, run `seat-run.mjs` with escalated sandbox permis
 
 Run one shell command per seat. Set a timeout long enough for each seat to finish. For parallel seats, use concurrent tool calls if the session supports them. You can also start each command with `&`, redirect stdout and stderr to a separate file per seat, and wait for the jobs. Use a separate brief for each seat. Read each seat's output after it finishes.
 
+## Helper check and PR check
+
+Review and trust the plugin's `PreToolUse` hooks in `/hooks`. While flatpaper-mode is active, the helper check guards shell commands, text sent with `write_stdin`, `apply_patch`, and `spawn_agent` calls in the main session. Include `Role: <role>` or `Model override: <reason>` in the spawn `message`. The helper check compares `model` and `reasoning_effort` with the resolved role line. Native subagents and bundled runner children are exempt. If a guard never fires, check `/hooks` for untrusted flatpaper-stack hooks.
+
+The PR check accepts native skill loads and completed shell reads of installed `SKILL.md` files in the current Codex rollout. The checks recognize the installed plugin cache and the plugin root shown by `SessionStart`. Reading a source checkout does not activate flatpaper-mode. Run `$flatpaper-stack:deslop`, `$flatpaper-stack:no-comments`, `$flatpaper-stack:technical-writing`, and `$flatpaper-stack:unslop` before `gh pr create` or `gh pr new`. A passing mention of a skill name does not count.
+
+The shell check inspects the command text. It cannot follow code passed to interpreters such as `python -c` or `node -e`. For `write_stdin`, it checks each call independently and cannot reconstruct the shell state or combine fragments across calls. Follow the delegation rules for these operations.
+
 ## Claude Code only
 
-`/loop`, `Monitor`, and wake-ups require Claude Code. Stay in the turn to wait for agents. The compaction guard and the `PreToolUse` guards also remain Claude Code only. On Codex, follow the skill's rules without those guards.
+`/loop`, `Monitor`, wake-ups, and the compaction guard require Claude Code. Stay in the turn to wait for agents.
 
 Claude Code transcripts are required for `recall`, transcript-based eval steps, and transcript checks in `worktree-audit`. Report those steps as unavailable in a Codex session.
