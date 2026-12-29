@@ -4,13 +4,13 @@
 
 The Codex marketplace at `.agents/plugins/marketplace.json` points to the repository root. Codex loads the shared `skills/` and its `SessionStart` hook through `.codex-plugin/plugin.json`. Keep the `version` in `.codex-plugin/plugin.json` and `.claude-plugin/plugin.json` in sync.
 
-`hooks/codex-hooks.json` runs `hooks/session-start.sh codex`. Codex adds the command's plain stdout to the session context. The [Codex tool mapping](../skills/flatpaper-mode/references/codex-tools.md) covers tool names, model routing, and the steps that still require Claude Code.
+`hooks/codex-hooks.json` runs `hooks/session-start.sh codex`. The script passes `--codex-parent` to the model resolver. Codex adds the command's plain stdout to the session context. The [Codex tool mapping](../skills/flatpaper-mode/references/codex-tools.md) covers tool names, model routing, and the steps that still require Claude Code.
 
 ## Model defaults
 
 Bundled role defaults live in `models.json`. `node scripts/resolve-models.mjs` prints the effective table after user and repository overrides. On startup, resume, clear, and compaction, `hooks/session-start.sh` adds this table to the session context, unless `models.md` sets `session hook: off`.
 
-The bundled runner lives at `scripts/seat/seat-run.mjs`. `scripts/seat/providers/index.mjs` registers providers, and `scripts/seat/providers/codex.mjs` calls the `codex` CLI on `PATH`. Keep agent prompts in `skills/flatpaper-mode/codex-agents/` and seat policy in `skills/flatpaper-mode/references/spawning.md`. The optional setup preset lives at `skills/setup-flatpaper-stack/codex-models.md`.
+The bundled runner lives at `scripts/seat/seat-run.mjs`. `scripts/seat/providers/index.mjs` registers `codex.mjs` and `claude.mjs`. Each provider calls its CLI on `PATH`. Keep agent prompts in `skills/flatpaper-mode/codex-agents/` and seat policy in `skills/flatpaper-mode/references/spawning.md`. The optional setup preset lives at `skills/setup-flatpaper-stack/codex-models.md`.
 
 In skill prose, name only the role as "the `<role>` role". To change a bundled default, edit `models.json`, then run `node scripts/stamp-models.mjs` to update the models.md template in `setup-flatpaper-stack`.
 

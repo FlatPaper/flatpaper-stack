@@ -13,11 +13,11 @@ Write `~/.claude/flatpaper-stack/models.md`, the user layer read by the resolver
 
 Each value is `<provider>/<model>:<effort>`, or `parent:<effort>`.
 
-- `claude/<alias>`: an Agent subagent with `model` set to the alias. The aliases are the ones the Agent tool's `model` parameter offers (today `sonnet`, `opus`, `haiku`, `fable`). Each alias runs the newest model in that family. The Agent tool does not take full model IDs, so the file stores the alias.
-- `codex/<model>`: a Codex seat run with `<plugin>/scripts/seat/seat-run.mjs`, per `../flatpaper-mode/references/spawning.md`.
-- `codex/matched`: the Codex model at the parent's tier, as defined in `../flatpaper-mode/references/spawning.md`.
+- `claude/<alias>`: a Claude model alias. In Claude Code, set the Agent `model` to the alias. In Codex, use [Codex model routing](../flatpaper-mode/references/codex-tools.md#model-routing).
+- `codex/<model>`: a Codex model. Use a [Codex seat](../flatpaper-mode/references/spawning.md#codex-seats) from Claude Code. In Codex, use [Codex model routing](../flatpaper-mode/references/codex-tools.md#model-routing).
+- `codex/matched`: the Codex model at the parent's tier from Claude Code. In Codex, inherit the session's model.
 - `parent`: leave `model` unset, so the role runs on the parent chat model.
-- `<effort>` is the reasoning level: the Agent `effort` for `claude` and `parent`, the runner effort for `codex`. The ladder is `max` > `xhigh` > `high` > `medium` > `low`.
+- `<effort>` is the reasoning level. How you pass it depends on the dispatch method. The ladder is `max` > `xhigh` > `high` > `medium` > `low`.
 
 ## Steps
 
@@ -25,17 +25,17 @@ Each value is `<provider>/<model>:<effort>`, or `parent:<effort>`.
 
 Check each provider. A provider that is missing gets one line in the step 3 summary and is skipped. Never ask for an API key, and never install anything.
 
-- **Claude.** The aliases the Agent tool's `model` parameter offers in this session. That is the dependable source.
-- **Codex.** Use `command -v codex` to locate the Codex CLI on `PATH`. Confirm it resolves to an executable file. If the CLI is missing, offer only `parent` and `claude/*`. Read models from `~/.codex/models_cache.json` and from the file named by a top-level `model_catalog_json` setting in `~/.codex/config.toml`, when present. Use `models[].slug` and `supported_reasoning_levels[].effort` from each source. Offer only efforts on the routing ladder above. If neither source lists models, offer only `codex/default` and `codex/matched` for Codex.
+- **Claude.** In Claude Code, use the aliases the Agent tool's `model` parameter offers. In Codex, check that `command -v claude` finds an executable on `PATH`. Use only aliases you can confirm the CLI supports.
+- **Codex.** Use `command -v codex` to locate the Codex CLI on `PATH`. Confirm it resolves to an executable file. If the CLI is missing, offer `parent` and any confirmed `claude/*` aliases. Read models from `~/.codex/models_cache.json` and from the file named by a top-level `model_catalog_json` setting in `~/.codex/config.toml`, when present. Use `models[].slug` and `supported_reasoning_levels[].effort` from each source. Offer only efforts on the routing ladder above. If neither source lists models, offer only `codex/default` and `codex/matched` for Codex.
 - **Preset.** When Codex is available, read `codex-models.md` beside this skill. Offer its role lines over the bundled defaults as "use the bundled Codex preset". If the preset is missing, report its path and keep the bundled defaults available.
 
-Never write a value you have not confirmed is available. `parent` is always valid.
+Never write a value you have not confirmed is available. Omit preset or default lines with unavailable models if the user has not chosen a replacement. `parent` is always valid.
 
 ### 2. Load current state
 
 The default role-to-model mapping is the file shape shown in step 4 below. If `~/.claude/flatpaper-stack/models.md` already exists, read it and treat its `# budget` line, its `session hook` line, and its role values as the current choices. Otherwise start from those defaults. A line whose role is not in step 4, such as `architect runners`, `reflect tooling`, or `pr verifier`, is from a retired role. Drop it.
 
-For `--repo`, run `node <plugin>/scripts/resolve-models.mjs` from your home directory to read the effective user layer over bundled defaults, without repo overrides. Use those role values as the baseline. Read any existing repo file as the current choices. Preserve its `providers:` restriction unless the user changes it.
+For `--repo`, run `node <plugin>/scripts/resolve-models.mjs` from your home directory to read the effective user layer over bundled defaults, without repo overrides. Add `--codex-parent` in Codex. Use those role values as the baseline. Read any existing repo file as the current choices. Preserve its `providers:` restriction unless the user changes it.
 
 ### 3. Budget, map, and confirm
 
@@ -54,7 +54,7 @@ For panel roles (arena runners, interrogate reviewers) the value is a list, and 
 
 The `pr critical reviewer`, `pr deep reviewer`, and `pr triage reviewer` roles cover critical, logic, and routine PR changes and name models directly, without the cross-family rule. Each is an ordered list. A review takes the first entry whose model did not write the work, so add a second model when a code-writing role uses the first.
 
-**(d) Ask about the session hook.** Skip this question for `--repo`. The hook reads only the user file. The plugin's `SessionStart` hook tells the agent to invoke flatpaper-mode for multi-file, design, and unknown-cause bug or perf work. It runs on startup, resume, clear, and compact. Use AskUserQuestion to ask whether to keep it. The default is on. The answer is the `session hook` line, `on` or `off`. With no file or no line, the hook runs.
+**(d) Ask about the session hook.** Skip this question for `--repo`. The hook reads only the user file. The plugin's `SessionStart` hook tells the agent to invoke flatpaper-mode for multi-file, design, and unknown-cause bug or perf work. It runs on startup, resume, clear, and compaction. On Codex it also runs on fork. Use AskUserQuestion to ask whether to keep it. The default is on. The answer is the `session hook` line, `on` or `off`. With no file or no line, the hook runs.
 
 For `--repo`, also ask whether to restrict providers. Offer no restriction or `providers: claude`. Keep `parent` available under any restriction. Offer only permitted providers for repo role overrides.
 
@@ -96,7 +96,7 @@ interrogate reviewers: parent:high, claude/sonnet:high
 
 ### 5. Validate the written file
 
-From the directory containing the file just written, run `node <plugin>/scripts/resolve-models.mjs --check`. Use flatpaper-stack's absolute plugin path for `<plugin>`. This is the same check the SessionStart hook runs. Empty output means valid. A JSON `systemMessage` lists problems. Show them, correct the file, and rerun until output is empty. Exit 0 alone does not mean valid.
+From the directory containing the file just written, run `node <plugin>/scripts/resolve-models.mjs --check`. Use flatpaper-stack's absolute plugin path for `<plugin>`. Add `--codex-parent` in Codex. Claude Code also runs the check in its `SessionStart` hook. A JSON `systemMessage` lists problems by file. Show problems in the file you wrote, correct them, and rerun the check. Report warnings from other layers separately. Exit 0 alone does not mean valid.
 
 ### 6. Confirm
 

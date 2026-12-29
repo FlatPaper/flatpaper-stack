@@ -317,9 +317,9 @@ const rules = [
     phrase: "The resolver treats `codex/*` entries as unusable when the Codex CLI is missing.",
   },
   {
-    source: "PR3b Codex briefs carry the worker preamble",
+    source: "Seat briefs carry the worker preamble",
     file: "skills/flatpaper-mode/references/spawning.md",
-    phrase: "Start every Codex brief with `Read <path>/worker.md before anything else.`, just like an Agent kickoff.",
+    phrase: "Start every seat brief with `Read <path>/worker.md before anything else.`, just like an Agent kickoff.",
   },
   {
     source: "finished Codex seat outputs are read together",
@@ -362,7 +362,8 @@ test("setup checks for the Codex CLI on PATH and reads local model data", () => 
   const setup = readFileSync(join(repo, "skills/setup-flatpaper-stack/SKILL.md"), "utf8");
   assert.ok(setup.includes("Use `command -v codex` to locate the Codex CLI on `PATH`"));
   assert.ok(setup.includes("`models[].slug` and `supported_reasoning_levels[].effort`"));
-  assert.ok(setup.includes("If the CLI is missing, offer only `parent` and `claude/*`"));
+  assert.ok(setup.includes("`command -v claude` finds an executable on `PATH`"));
+  assert.ok(setup.includes("If the CLI is missing, offer `parent` and any confirmed `claude/*` aliases"));
   assert.ok(!setup.includes("installed_plugins.json"));
   assert.ok(!setup.includes("claude plugin list"));
   assert.ok(!setup.includes("VALID_REASONING_EFFORTS"));
@@ -386,7 +387,7 @@ test("setup offers the bundled Codex preset over role defaults", () => {
   ]);
 });
 
-test("setup validates the written file with the SessionStart check until output is empty", () => {
+test("setup validates the written file for the active session and reports other layers separately", () => {
   const setup = readFileSync(join(repo, "skills/setup-flatpaper-stack/SKILL.md"), "utf8");
   const writeAt = setup.indexOf("### 4. Write the file");
   const validateAt = setup.indexOf("### 5. Validate the written file");
@@ -394,10 +395,10 @@ test("setup validates the written file with the SessionStart check until output 
   const validation = setup.slice(validateAt, setup.indexOf("### 6. Confirm"));
   assert.ok(validation.includes("From the directory containing the file just written"));
   assert.ok(validation.includes("`node <plugin>/scripts/resolve-models.mjs --check`"));
-  assert.ok(validation.includes("same check the SessionStart hook runs"));
-  assert.ok(validation.includes("Empty output means valid"));
+  assert.ok(validation.includes("Add `--codex-parent` in Codex"));
   assert.ok(validation.includes("JSON `systemMessage`"));
-  assert.ok(validation.includes("correct the file, and rerun until output is empty"));
+  assert.ok(validation.includes("Show problems in the file you wrote, correct them, and rerun the check"));
+  assert.ok(validation.includes("Report warnings from other layers separately"));
 });
 
 test("setup --repo writes only differences from the effective user layer", () => {
@@ -433,9 +434,11 @@ test("every flatpaper agent has a Codex prompt", () => {
 test("Codex routes use the bundled seat runner and skills name no companion plugin", () => {
   const runner = "<plugin>/scripts/seat/seat-run.mjs";
   assert.ok(existsSync(join(repo, "scripts/seat/seat-run.mjs")));
-  for (const file of ["flatpaper-mode/references/spawning.md", "flatpaper-mode/SKILL.md", "setup-flatpaper-stack/SKILL.md", "arena/SKILL.md", "swarm/SKILL.md", "no-comments/SKILL.md"]) {
+  for (const file of ["flatpaper-mode/references/spawning.md", "flatpaper-mode/SKILL.md", "arena/SKILL.md", "swarm/SKILL.md", "no-comments/SKILL.md"]) {
     assert.ok(readFileSync(join(repo, "skills", file), "utf8").includes(runner), `${file} names the bundled runner`);
   }
+  const setup = readFileSync(join(repo, "skills/setup-flatpaper-stack/SKILL.md"), "utf8");
+  assert.ok(setup.includes("../flatpaper-mode/references/spawning.md#codex-seats"));
   for (const file of readdirSync(join(repo, "skills"), { recursive: true }).filter((file) => file.endsWith(".md"))) {
     assert.doesNotMatch(readFileSync(join(repo, "skills", file), "utf8"), /model-seats|openai-codex|codex-plugin-cc/i, file);
   }

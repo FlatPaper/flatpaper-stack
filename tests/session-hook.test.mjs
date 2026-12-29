@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -74,17 +74,26 @@ test("session hook: off silences the compact line too", () => {
 test("the Codex hook adds Codex routing and model roles without the plugin root environment variable", (t) => {
   const home = mkdtempSync(join(tmpdir(), "flatpaper-hook-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
-  const out = execFileSync(join(root, "hooks/session-start.sh"), ["codex"], {
+  const bin = join(home, "bin");
+  mkdirSync(bin);
+  symlinkSync(process.execPath, join(bin, "node"));
+  for (const command of ["dirname", "sed"]) symlinkSync(join("/usr/bin", command), join(bin, command));
+  const runCodexHook = () => execFileSync(join(root, "hooks/session-start.sh"), ["codex"], {
     cwd: home,
-    env: { PATH: process.env.PATH, HOME: home },
+    env: { PATH: bin, HOME: home },
     input: JSON.stringify({ hook_event_name: "SessionStart", source: "compact", cwd: home }),
     encoding: "utf8",
   });
+  const out = runCodexHook();
   assert.match(out, /Invoke the `\$flatpaper-stack:flatpaper-mode` skill/);
   assert.match(out, /User instructions \(AGENTS\.md, direct requests\) take precedence\./);
   assert.doesNotMatch(out, /`\/?flatpaper-stack:flatpaper-mode`|TaskList/);
   assert.ok(out.includes(heading));
-  assert.match(out, /^trivial edits: claude\/haiku:medium  \[bundled\]$/m);
+  assert.match(out, /^trivial edits: none  \[none\]$/m);
+  assert.match(out, /^skipped trivial edits: claude\/haiku:medium .*needs the Claude CLI on PATH$/m);
+
+  writeFileSync(join(bin, "claude"), "#!/bin/sh\nexit 1\n", { mode: 0o700 });
+  assert.match(runCodexHook(), /^trivial edits: claude\/haiku:medium  \[bundled\]$/m);
 });
 
 test("session hook: off silences the Codex hook too", () => {

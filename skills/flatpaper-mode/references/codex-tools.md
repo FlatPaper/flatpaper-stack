@@ -19,15 +19,15 @@ Use this mapping when a shared skill names a Claude Code tool. On Codex, follow 
 
 ## Model routing
 
-Use the resolved role table printed by `SessionStart`. If the hook is off, run `node <plugin>/scripts/resolve-models.mjs` from the project. Keep the existing user model file at `~/.claude/flatpaper-stack/models.md` and repo overrides at `.agents/models.md` when you run setup from Codex. Check the `claude` CLI for supported aliases and skip any alias you cannot confirm.
+Use the resolved role table printed by `SessionStart`. If the hook is off, run `node <plugin>/scripts/resolve-models.mjs --codex-parent` from the project. The resolver skips `claude/*` entries when `claude` is missing from `PATH`. Keep the existing user model file at `~/.claude/flatpaper-stack/models.md` and repo overrides at `.agents/models.md` when you run setup from Codex. Check the `claude` CLI for supported aliases and skip any alias you cannot confirm.
 
 | Resolved value | Dispatch in a Codex session |
 |---|---|
 | `codex/<model>` | Use `spawn_agent`. Set `model` to the configured model and `reasoning_effort` to the role's effort if the tool exposes those fields. Check each field separately. If a field is missing, say which setting you could not pass. For `codex/default` or `codex/matched`, leave `model` unset to inherit the session's Codex model. |
 | `parent` | Use `spawn_agent` with `model` unset so the delegate inherits the session's Codex model. Apply the role's `reasoning_effort` if the tool exposes it. |
-| `claude/<alias>` | Run `node <plugin>/scripts/seat/seat-run.mjs claude <cwd> <alias> <effort> <brief> [read-only] [--agent <path>]`. Pass the role's effort. `<brief>` is a path to the kickoff file. |
+| `claude/<alias>` | Use the bundled [Claude seat](spawning.md#claude-seats-outside-claude-code). |
 
-For roles that require read-only access, such as Explore and `how explorer`, use the bundled runner. `spawn_agent` has no read-only option. For a Codex seat, run `node <plugin>/scripts/seat/seat-run.mjs codex <cwd> <model> <effort> <brief> read-only [--agent <path>]`. Pass `default` for a `parent` seat if the session model is unknown. Pass `read-only` to the Claude provider for a read-only Claude role.
+For roles that require read-only access, such as Explore and `how explorer`, follow [Run a seat](spawning.md#run-a-seat) with `read-only`. `spawn_agent` has no read-only option. Use the `codex` provider for `codex/*` and `parent`. For `parent` and `codex/matched`, pass the session model when known and `default` otherwise. For `codex/default`, pass `default`.
 
 Apply the [cross-family reviewer rule](spawning.md#cross-family-reviewer) with `parent` counted as Codex. Choose a configured, available Claude reviewer for Codex-authored work when the rule selects that reviewer. Keep the PR reviewer roles' separate model selection rules.
 
