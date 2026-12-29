@@ -11,6 +11,28 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|write_stdin)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/pr-gate.mjs\"",
+            "timeoutSec": 5
+          }
+        ]
+      },
+      {
+        "matcher": "^(Bash|apply_patch|write_stdin|.*spawn_agent)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/delegation-guard.mjs\"",
+            "timeoutSec": 5
+          }
+        ]
+      }
     ]
   }
 }

@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { cachePlugin, codexFields, codexHome, loadedSkill, skillRead } from "./fixtures/codex-hooks.mjs";
+
 const hook = fileURLToPath(new URL("../hooks/pr-gate.mjs", import.meta.url));
 const create = "gh pr create --body-file pr.md";
 const skill = (name) => ({ type: "tool_use", name: "Skill", input: { skill: name } });
@@ -15,15 +17,15 @@ const user = (content) => ({ type: "user", message: { content } });
 
 const mode = assistant(skill("flatpaper-stack:flatpaper-mode"));
 
-function run(t, { lines, command = create, agent_id, off, malformedInput, fifo } = {}) {
+function run(t, { lines, command = create, agent_id, off, malformedInput, fifo, codex = false, tool = "Bash", toolInput = { command }, pluginRoot } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "flatpaper-pr-gate-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const transcript_path = join(dir, "transcript.jsonl");
   if (lines) writeFileSync(transcript_path, lines.map((line) => JSON.stringify(line)).join("\n") + "\n");
   if (fifo) assert.equal(spawnSync("mkfifo", [transcript_path]).status, 0);
   return spawnSync(process.execPath, [hook], {
-    input: malformedInput ?? JSON.stringify({ tool_name: "Bash", tool_input: { command }, transcript_path, session_id: dir, agent_id }),
-    env: { ...process.env, TMPDIR: dir, FLATPAPER_PR_GATE: off ? "off" : "" },
+    input: malformedInput ?? JSON.stringify({ tool_name: tool, tool_input: toolInput, transcript_path, session_id: dir, agent_id, cwd: dir, ...(codex ? codexFields : {}) }),
+    env: { ...process.env, TMPDIR: dir, CODEX_HOME: codexHome, CLAUDE_PLUGIN_ROOT: pluginRoot ?? "", FLATPAPER_PR_GATE: off ? "off" : "" },
     encoding: "utf8",
     timeout: 2000,
   });
@@ -104,4 +106,50 @@ test("fails open when the input or transcript cannot be read", (t) => {
 
 test("fails open without waiting for a named pipe", (t) => {
   allowed(run(t, { fifo: true }));
+});
+
+test("Codex blocks PR creation and names missing skills with Codex invocation syntax", (t) => {
+  const quotedMention = { type: "response_item", payload: { type: "message", role: "user", content: [
+    { type: "input_text", text: "The docs mention $flatpaper-stack:no-comments." },
+  ] } };
+  const { status, stderr } = run(t, { codex: true, command: "gh pr new", lines: [
+    loadedSkill("flatpaper-mode"), loadedSkill("deslop"), quotedMention,
+    ...skillRead("technical-writing", 1), skillRead("unslop")[0],
+  ] });
+  assert.equal(status, 2, stderr);
+  assert.match(stderr, /missing .*\$flatpaper-stack:no-comments, \$flatpaper-stack:technical-writing, \$flatpaper-stack:unslop/);
+  assert.doesNotMatch(stderr, /deslop/);
+});
+
+test("Codex allows PR creation with loaded skills and completed skill reads", (t) => {
+  allowed(run(t, { codex: true, lines: [
+    ...skillRead("flatpaper-mode", 0, { cmd: "nl -ba ./skills/flatpaper-mode/SKILL.md", workdir: cachePlugin }),
+    loadedSkill("deslop"), ...skillRead("no-comments", 0, { cmd: "nl ./skills/no-comments/SKILL.md", workdir: cachePlugin }),
+    loadedSkill("technical-writing"), ...skillRead("unslop"),
+  ] }));
+});
+
+test("Codex native subagent, inactive session, and gate switch are exempt", (t) => {
+  const lines = [loadedSkill("flatpaper-mode")];
+  allowed(run(t, { codex: true, lines, agent_id: "child-thread" }));
+  allowed(run(t, { codex: true, lines: [loadedSkill("deslop")] }));
+  allowed(run(t, { codex: true, lines, off: true }));
+});
+
+
+test("Codex PR gate ignores repository skill reads for activation and passes", (t) => {
+  const source = (name) => skillRead(name, 0, { cmd: `nl -ba ./skills/${name}/SKILL.md` });
+  allowed(run(t, { codex: true, lines: source("flatpaper-mode") }));
+  const { status, stderr } = run(t, { codex: true, lines: [loadedSkill("flatpaper-mode"),
+    ...source("deslop"), loadedSkill("no-comments"), loadedSkill("technical-writing"), loadedSkill("unslop"),
+  ] });
+  assert.equal(status, 2, stderr);
+  assert.match(stderr, /missing .*\$flatpaper-stack:deslop/);
+});
+
+test("Codex PR gate recognizes both cmd and interactive stdin", (t) => {
+  for (const [tool, toolInput] of [["Bash", { cmd: create }], ["write_stdin", { chars: `${create}\n` }]]) {
+    const { status, stderr } = run(t, { codex: true, tool, toolInput, lines: [loadedSkill("flatpaper-mode")] });
+    assert.equal(status, 2, stderr);
+  }
 });

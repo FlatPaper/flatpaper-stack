@@ -7,6 +7,7 @@ if [ -r "$models" ] && grep -qiE '^[[:space:]]*session hook:[[:space:]]*off[[:sp
 fi
 if [ "${1:-}" = codex ]; then
   plugin_root="${CLAUDE_PLUGIN_ROOT:-$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)}"
+  printf 'Flatpaper-stack plugin root: %s\n' "$plugin_root"
   set -- "$plugin_root/hooks/session-start-context.md"
   if [ ! -t 0 ] && node -e '
     const { readFileSync } = require("node:fs");

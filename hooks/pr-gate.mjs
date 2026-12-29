@@ -1,4 +1,6 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
+import { codexSkills } from "./codex-skills.mjs";
+import { readHookEvent } from "./hook-event.mjs";
 import { modeActive } from "./mode-scan.mjs";
 
 const requiredPasses = ["deslop", "no-comments", "technical-writing", "unslop"].map((name) => ({
@@ -12,7 +14,8 @@ function createsPr(command) {
   return /(?:^|[^\w.-])gh\s+pr\s+(?:create|new)(?=$|[^\w-])/.test(command);
 }
 
-function missingPasses(transcript) {
+function missingPasses(transcript, { isCodex, sessionCwd }) {
+  const pending = new Map();
   const missing = new Set(requiredPasses);
   const record = (kind, value) => {
     if (typeof value !== "string") return;
@@ -26,6 +29,11 @@ function missingPasses(transcript) {
     try {
       entry = JSON.parse(line);
     } catch {
+      continue;
+    }
+    if (isCodex) {
+      for (const name of codexSkills(entry, pending, sessionCwd)) record("Skill", name);
+      if (!missing.size) break;
       continue;
     }
     const content = entry?.message?.content;
@@ -52,11 +60,10 @@ function missingPasses(transcript) {
 function main() {
   if (process.env.FLATPAPER_PR_GATE === "off") return;
   let transcript;
+  let input;
   try {
-    const input = JSON.parse(readFileSync(0, "utf8"));
-    if (input?.agent_id != null) return;
-    const command = input?.tool_input?.command;
-    if (input?.tool_name !== "Bash" || typeof command !== "string" || !createsPr(command)) return;
+    input = readHookEvent();
+    if (input.delegate || input.action?.kind !== "shell" || typeof input.action.command !== "string" || !createsPr(input.action.command)) return;
     if (typeof input.transcript_path !== "string" || !modeActive(input, { cache: false })) return;
     const fd = openSync(input.transcript_path, constants.O_RDONLY | constants.O_NONBLOCK);
     try {
@@ -69,7 +76,7 @@ function main() {
     return;
   }
 
-  const missing = missingPasses(transcript);
+  const missing = missingPasses(transcript, input).map((name) => input.isCodex ? `$flatpaper-stack:${name}` : name);
   if (!missing.length) return;
   console.error(`gh pr create is blocked. This session is missing these cleanup passes: ${missing.join(", ")}.`);
   console.error("Run the missing passes, then retry. Set FLATPAPER_PR_GATE=off in the environment to disable the gate.");

@@ -2,17 +2,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, closeSync, mkdtempSync, mkdirSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync, writeSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, mkdtempSync, mkdirSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { cachePlugin, codexFields, codexHome, loadedSkill, skillRead } from "./fixtures/codex-hooks.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const script = join(root, "hooks/delegation-guard.mjs");
 const marker = JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: "Skill", input: { skill: "flatpaper-stack:flatpaper-mode" } }] } });
 const slash = JSON.stringify({ type: "user", message: { content: "<command-name>/flatpaper-stack:flatpaper-mode</command-name>" } });
 
-function session(t, { active = true, env = {}, lines, nodeArgs = [], timeout = 5000 } = {}) {
+function session(t, { active = true, env = {}, lines, nodeArgs = [], timeout = 5000, codex = false } = {}) {
   const home = mkdtempSync(join(tmpdir(), "flatpaper-delegation-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const cwd = join(home, "project");
@@ -26,12 +28,12 @@ function session(t, { active = true, env = {}, lines, nodeArgs = [], timeout = 5
   writeFileSync(join(cwd, ".gitignore"), "ignored/\n");
   git("add", "tracked.txt", ".gitignore");
   const transcript = join(home, "transcript.jsonl");
-  writeFileSync(transcript, (lines ?? (active ? [marker] : [JSON.stringify({ type: "user", message: { content: "hello" } })])).join("\n") + "\n");
-  const input = { session_id: "test-session", transcript_path: transcript, cwd };
+  writeFileSync(transcript, (lines ?? (active ? [codex ? JSON.stringify(loadedSkill("flatpaper-mode")) : marker] : [JSON.stringify({ type: "user", message: { content: "hello" } })])).join("\n") + "\n");
+  const input = { session_id: "test-session", transcript_path: transcript, cwd, ...(codex ? codexFields : {}) };
   const run = (tool_name, tool_input, extra = {}) => {
     const r = spawnSync(process.execPath, [...nodeArgs, script], {
       input: typeof extra === "string" ? extra : JSON.stringify({ ...input, tool_name, tool_input, ...extra }),
-      env: { PATH: process.env.PATH, HOME: home, TMPDIR: home, ...env },
+      env: { PATH: process.env.PATH, HOME: home, TMPDIR: home, CODEX_HOME: codexHome, ...env },
       encoding: "utf8",
       timeout,
       killSignal: "SIGKILL",
@@ -453,4 +455,199 @@ test("Read stops at the line limit before a NUL in the same chunk", (t) => {
   const s = session(t);
   writeFileSync(join(s.cwd, "large.txt"), "line\n".repeat(301) + "\0");
   denied(s.run("Read", { file_path: "large.txt" }));
+});
+
+for (const codex of [false, true]) {
+  const harness = codex ? "Codex" : "Claude";
+  test(`${harness} shell blocks product-file writes`, (t) => {
+    const s = session(t, { codex });
+    mkdirSync(join(s.cwd, "ignored"));
+    for (const command of [
+      "sed -i '' 's/x/y/g' tracked.txt",
+      "sed --in-place=.bak -e 's/x/y/g' tracked.txt",
+      "sed -i.bak tracked.txt -e 's/x/y/g'",
+      "perl -pi.bak -e 's/x/y/g' tracked.txt",
+      "printf '%s' hi >>tracked.txt",
+      "cat > new.txt <<'EOF'\nnew product file\nEOF",
+      "cat <<EOF > tracked.txt\nchange\nEOF",
+      "printf hi | tee -a tracked.txt",
+      "env LC_ALL=C tee -- tracked.txt",
+      "cp ignored/source tracked.txt",
+      "dd if=/dev/zero of=tracked.txt count=1",
+      "bash -lc 'echo change > tracked.txt'",
+      "echo \"$(cat >tracked.txt)\"",
+      "cd .. && echo change > project/tracked.txt",
+      "git apply change.patch", "git apply", "git apply - < ignored/change.patch",
+      "git apply --stat --apply ignored/change.patch",
+      "patch -p1 < ignored/change.patch", "patch tracked.txt ignored/change.patch",
+      "patch -i- ignored/file", "patch --input=- ignored/file",
+      "gsed -i 's/x/y/' tracked.txt", "gawk -i inplace '{print}' tracked.txt",
+      "ruby -i -pe 'gsub(/x/, /y/)' tracked.txt", "rsync -a ignored/copy .",
+      "curl -o tracked.txt https://example.invalid", "curl --output=tracked.txt https://example.invalid",
+      `rsync -t '${s.home}/source' .`, "unlink tracked.txt", "cp ignored/source .", "cp ignored/source ignored/extra .", "mv ignored/source .",
+      "timeout -k 1s 2s touch tracked.txt", "nice -n 5 touch tracked.txt",
+      "stdbuf -o L -e0 touch tracked.txt", "ionice -c 2 -n 0 touch tracked.txt",
+      "sudo --user nobody -g staff -- touch tracked.txt", "xargs -I '{}' -n 1 rm '{}'", "xargs -r unlink",
+      `pushd '${s.cwd}' && touch tracked.txt`,
+      "pushd ignored && popd && touch tracked.txt",
+    ]) assert.ok(denied(s.run("Bash", { command }), "edit"), command);
+  });
+
+  test(`${harness} shell allows scratch, session prose, and git metadata commands`, (t) => {
+    const s = session(t, { codex });
+    for (const command of [
+      `cat > '${s.home}/commit message' <<'EOF'\nCommit message\nEOF`,
+      `printf '%s' body | tee "$TMPDIR/pr body.md"`,
+      `printf brief > "${s.home}/scratchpad/brief.md"`,
+      'printf brief > "$HOME/scratchpad/brief.md"',
+      "mkdir -p scratchpad/new .agent",
+      "printf state > .agent/CONTINUITY.md",
+      "cp tracked.txt ignored/copy",
+      "cat > ignored/brief.md <<'EOF'\ncat > tracked.txt\nEOF",
+      "sed -i .bak 's/x/y/g' ignored/brief.md",
+      "echo 'the example > tracked.txt' # > tracked.txt",
+      "git -c user.name=Example commit -F \"$TMPDIR/commit message\"",
+      "git add tracked.txt && git update-index --refresh",
+      "git -C ignored apply --check -", "git apply --stat ignored/input.patch",
+      "rsync -a tracked.txt example.invalid:/tmp/dest",
+      "patch --dry-run -p1 < ignored/input.patch", "patch ignored/original ignored/input.patch",
+      `pushd '${s.home}' && touch brief.md`,
+      "timeout --signal=TERM 1s touch ignored/brief.md",
+      "printf hi > /dev/null",
+    ]) assert.equal(s.run("Bash", { command }), "", command);
+    symlinkSync(join(s.cwd, "tracked.txt"), join(s.home, "product-link"));
+    denied(s.run("Bash", { command: 'echo change > "$TMPDIR/product-link"' }), "edit");
+  });
+
+  test(`${harness} shell requires literal write and directory targets`, (t) => {
+    const s = session(t, { codex });
+    for (const command of [
+      'touch "$TARGET"', 'printf hi > "$TMPDIR/$TARGET"', 'tee "$(printf scratch)"',
+      'unlink "`printf tracked.txt`"', 'cd "$DIR" && touch tracked.txt',
+      'pushd "$(printf .)" && touch tracked.txt', 'cd - && touch tracked.txt',
+      'cp ignored/source "$TARGET"',
+    ]) assert.match(denied(s.run("Bash", { command }), "edit"), /Use literal paths/);
+    assert.equal(s.run("Bash", { command: 'cd "$TMPDIR" && touch brief.md' }), "");
+    assert.equal(s.run("Bash", { command: 'pushd "$HOME" && touch brief.md' }), "");
+  });
+
+  test(`${harness} shell blocks unbounded large reads and allows bounded reads`, (t) => {
+    const s = session(t, { codex });
+    writeFileSync(join(s.cwd, "large file.txt"), "line\n".repeat(400));
+    writeFileSync(join(s.cwd, "binary.bin"), Buffer.from([0xff]));
+    for (const command of [
+      'cat "large file.txt"', 'cat < "large file.txt"', 'cat absent.txt "large file.txt"',
+      'cat binary.bin "large file.txt"',
+      'sed -n \'1,$p\' "large file.txt"', 'sed -n \'p\' < "large file.txt"',
+      'head -n 400 "large file.txt"', 'tail -n +1 "large file.txt"',
+      'head -n -0 "large file.txt"', 'cat "large file.txt" | wc',
+      'cat "large file.txt" | head -301', 'cat "large file.txt" | head -50 tracked.txt',
+      'cat "large file.txt" | wc -l tracked.txt', 'cat "large file.txt" > /dev/null | head -50',
+      'tail -n +100 "large file.txt"', 'sed 301q "large file.txt"', "sed -n '1,+300p' \"large file.txt\"",
+    ]) denied(s.run("Bash", { command }));
+    for (const command of [
+      "cat tracked.txt", 'sed -n \'101,400p\' "large file.txt"',
+      'sed -n -e \'1,40p\' -e \'305,400p\' < "large file.txt"',
+      'head -n 300 "large file.txt"', 'head -n300 < "large file.txt"',
+      'tail --lines=300 "large file.txt"', 'tail "large file.txt"',
+      'tail -n +101 "large file.txt"', 'tail --lines=+101 < "large file.txt"',
+      'cat "large file.txt" | wc -l', 'cat < "large file.txt" | head -50', 'cat "large file.txt" | head -50',
+      'sed 300q "large file.txt"', "sed -n '101,+299p' \"large file.txt\"",
+    ]) assert.equal(s.run("Bash", { command }), "", command);
+    assert.equal(s.run("Bash", { command: 'cat "large file.txt"' }, { agent_id: "delegate-1" }), "");
+    assert.equal(s.run("Bash", { command: "echo yes > tracked.txt" }, { agent_id: "delegate-1" }), "");
+    assert.equal(session(t, { codex, env: { FLATPAPER_DELEGATION_GUARD: "off" } }).run("Bash", { command: "echo yes > tracked.txt" }), "");
+  });
+}
+
+test("Codex apply_patch guards all paths, including a move destination", (t) => {
+  const s = session(t, { codex: true });
+  const move = "*** Begin Patch\n*** Update File: ignored/old\n*** Move to: new.txt\n@@\n-old\n+new\n*** End Patch";
+  denied(s.run("apply_patch", { command: move }), "edit");
+  const add = (path) => ({ command: `*** Begin Patch\n*** Add File: ${path}\n+new\n*** End Patch` });
+  denied(s.run("apply_patch", add("new.txt")), "edit");
+  denied(s.run("apply_patch", { command: add("new.txt").command.replace(/^\*\*\*/gm, "  ***") }), "edit");
+  assert.match(denied(s.run("apply_patch", { command: "*** Begin Patch\nmalformed\n*** End Patch" }), "edit"), /no recognized file paths/);
+  assert.equal(s.run("apply_patch", { command: "" }), "");
+  assert.equal(s.run("apply_patch", add(".agent/CONTINUITY.md")), "");
+  assert.equal(s.run("apply_patch", add("new.txt"), { agent_id: "child-thread", agent_type: "worker" }), "");
+});
+
+test("Codex spawn_agent checks the resolved model and effort", (t) => {
+  const s = session(t, { codex: true });
+  modelFile(join(s.cwd, ".agents"), "bug-fix: codex/default:high\n");
+  const spawn = { message: "Read worker.md.\nRole: bug-fix\nMake the change.", reasoning_effort: "high" };
+  assert.equal(s.run("spawn_agent", spawn), "");
+  assert.equal(s.run("multi_agent_v1spawn_agent", spawn), "");
+  assert.match(denied(s.run("multi_agent_v1spawn_agent", { message: "Make the change." }), "agent"), /Add Role:/);
+  assert.match(denied(s.run("spawn_agent", { ...spawn, reasoning_effort: "medium" }), "agent"), /bug-fix expects the parent model .* effort high/);
+  assert.match(denied(s.run("collaborationspawn_agent", { ...spawn, model: "gpt-5.5" }), "agent"), /bug-fix expects the parent model/);
+  assert.match(denied(s.run("spawn_agent", { message: "Make the change." }), "agent"), /Add Role:/);
+  assert.equal(s.run("spawn_agent", { message: "Make the change." }, { agent_id: "child-thread", agent_type: "worker" }), "");
+});
+
+test("Codex activates after a skill read completes across hook invocations", (t) => {
+  const s = session(t, { codex: true, active: false });
+  const [call, result] = skillRead("flatpaper-mode", 0, { cmd: "nl -ba ./skills/flatpaper-mode/SKILL.md", workdir: cachePlugin }).map((row) => JSON.stringify(row) + "\n");
+  appendFileSync(s.transcript, call);
+  assert.equal(s.run("Bash", { command: "rg x" }), "");
+  appendFileSync(s.transcript, result);
+  denied(s.run("Bash", { command: "rg x" }));
+});
+
+
+test("Codex accepts cmd, honors workdir, and guards interactive shell text", (t) => {
+  const s = session(t, { codex: true });
+  mkdirSync(join(s.cwd, "ignored"));
+  denied(s.run("Bash", { cmd: "touch tracked.txt" }), "edit");
+  denied(s.run("Bash", { cmd: "touch tracked.txt", workdir: "project" }, { cwd: s.home }), "edit");
+  assert.equal(s.run("Bash", { cmd: "touch tracked.txt", workdir: "ignored" }), "");
+  assert.equal(s.run("Bash", { cmd: "touch tracked.txt", workdir: s.home }), "");
+  denied(s.run("write_stdin", { chars: "touch tracked.txt\n" }), "edit");
+  assert.equal(s.run("write_stdin", { chars: "" }), "");
+  assert.match(denied(s.run("Bash", { cmd: "echo find" }, { model: undefined })), /apply_patch.*starting Codex/);
+});
+
+test("Claude events carrying a model still use Claude activation and guidance", (t) => {
+  const s = session(t);
+  const reason = denied(s.run("Bash", { command: "echo find" }, { model: "claude-sonnet" }));
+  assert.match(reason, /starting Claude Code/);
+  assert.doesNotMatch(reason, /apply_patch/);
+});
+
+test("Codex ignores checkout skill reads and accepts the installed root from SessionStart", (t) => {
+  const installed = "/fixture/installed flatpaper";
+  const s = session(t, { codex: true, active: false, env: { CLAUDE_PLUGIN_ROOT: installed } });
+  const append = (...rows) => appendFileSync(s.transcript, rows.map((row) => JSON.stringify(row) + "\n").join(""));
+  const local = (plugin) => skillRead("flatpaper-mode", 0, { cmd: `nl -ba '${plugin}/skills/flatpaper-mode/SKILL.md'` });
+  append(...skillRead("flatpaper-mode", 0, { cmd: "cat ./skills/flatpaper-mode/SKILL.md" }),
+    ...local(`${s.cwd}/flatpaper-stack`), loadedSkill("flatpaper-mode", s.cwd));
+  assert.equal(s.run("Bash", { cmd: "touch tracked.txt" }), "");
+  append(...local(installed));
+  denied(s.run("Bash", { cmd: "touch tracked.txt" }), "edit");
+});
+
+test("Claude guards tracked scratchpad source and allows actual session scratch", (t) => {
+  const s = session(t);
+  mkdirSync(join(s.cwd, "scratchpad"));
+  writeFileSync(join(s.cwd, "scratchpad", "source.txt"), "source\n");
+  const r = spawnSync("git", ["-C", s.cwd, "add", "scratchpad/source.txt"], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const scratchpad_path = join(s.cwd, "test-session", "scratchpad");
+  for (const tool of ["Edit", "Write"]) {
+    denied(s.run(tool, { file_path: "scratchpad/source.txt" }, { scratchpad_path }), "edit");
+    denied(s.run(tool, { file_path: join(scratchpad_path, "brief.md") }), "edit");
+    assert.equal(s.run(tool, { file_path: join(scratchpad_path, "brief.md") }, { scratchpad_path }), "");
+    assert.equal(s.run(tool, { file_path: ".agent/CONTINUITY.md" }), "");
+  }
+});
+
+test("device redirects never invoke Git", (t) => {
+  const observed = mkdtempSync(join(tmpdir(), "flatpaper-git-observed-"));
+  t.after(() => rmSync(observed, { recursive: true, force: true }));
+  const marker = join(observed, "invoked");
+  writeFileSync(join(observed, "git"), `#!/bin/sh\nprintf called > '${marker}'\nexit 1\n`, { mode: 0o755 });
+  const s = session(t, { env: { PATH: `${observed}:${process.env.PATH}` } });
+  assert.equal(s.run("Bash", { command: "printf hi >/dev/null" }), "");
+  assert.equal(existsSync(marker), false);
 });

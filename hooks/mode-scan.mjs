@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { codexSkills } from "./codex-skills.mjs";
 
 const MODE_SKILL = "flatpaper-stack:flatpaper-mode";
 
@@ -20,7 +21,7 @@ function invokesMode(line) {
   return Array.isArray(content) && content.some((c) => c.type === "tool_use" && c.name === "Skill" && c.input?.skill === MODE_SKILL);
 }
 
-export function advanceModeScan(path, state) {
+export function advanceModeScan(path, state, isCodex = false, cwd) {
   const from = state.scannedTo ?? 0;
   const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
@@ -31,7 +32,12 @@ export function advanceModeScan(path, state) {
     readSync(fd, buf, 0, buf.length, from);
     const end = buf.lastIndexOf(0x0a) + 1;
     state.scannedTo = from + end;
-    state.usedMode = buf.subarray(0, end).toString("utf8").split("\n").some(invokesMode);
+    const lines = buf.subarray(0, end).toString("utf8").split("\n");
+    if (isCodex) {
+      const pending = new Map(state.pendingSkills);
+      state.usedMode = lines.some((line) => codexSkills(parseLine(line), pending, cwd).includes("flatpaper-mode"));
+      state.pendingSkills = state.usedMode ? [] : [...pending];
+    } else state.usedMode = lines.some(invokesMode);
   } finally {
     closeSync(fd);
   }
@@ -39,8 +45,8 @@ export function advanceModeScan(path, state) {
 }
 
 export function modeActive(input, { cache = true } = {}) {
-  if (!cache) return advanceModeScan(input.transcript_path, {});
-  const key = createHash("sha256").update(input.session_id).digest("hex");
+  if (!cache) return advanceModeScan(input.transcript_path, {}, input.isCodex, input.sessionCwd);
+  const key = createHash("sha256").update(input.isCodex ? `codex-v2:${input.session_id}` : input.session_id).digest("hex");
   const dir = join(tmpdir(), "flatpaper-stack", "delegation");
   const file = join(dir, `${key}.json`);
   let state = {};
@@ -49,7 +55,7 @@ export function modeActive(input, { cache = true } = {}) {
     state = JSON.parse(readFileSync(file, "utf8"));
   }
   if (state.transcript !== input.transcript_path) state = { transcript: input.transcript_path };
-  const active = advanceModeScan(input.transcript_path, state);
+  const active = advanceModeScan(input.transcript_path, state, input.isCodex, input.sessionCwd);
   mkdirSync(dir, { recursive: true });
   writeFileSync(file, JSON.stringify(state));
   return active;

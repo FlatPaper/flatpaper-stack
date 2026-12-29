@@ -25,7 +25,8 @@ const { appendFileSync, existsSync, readFileSync, writeFileSync } = require("nod
 const record = ${JSON.stringify(record)};
 const runs = existsSync(record) ? readFileSync(record, "utf8").trim().split("\\n").length : 0;
 const argv = process.argv.slice(2);
-appendFileSync(record, JSON.stringify({ argv, stdin: readFileSync(0, "utf8") }) + "\\n");
+appendFileSync(record, JSON.stringify({ argv, stdin: readFileSync(0, "utf8"),
+  guards: [process.env.FLATPAPER_DELEGATION_GUARD, process.env.FLATPAPER_PR_GATE] }) + "\\n");
 console.log("Codex stdout");
 writeFileSync(2, ${JSON.stringify(stderr)});
 if (runs >= ${emptyRuns}) writeFileSync(argv[argv.indexOf("-o") + 1], ${JSON.stringify(answer)});
@@ -77,6 +78,7 @@ for (const [mode, model] of [["workspace-write", "gpt-test"], ["read-only", "gpt
     assert.deepEqual(f.calls(), [{
       argv: ["exec", "-c", 'approval_policy="never"', "-C", f.cwd, "--skip-git-repo-check", "-s", mode, "--effort", "high", ...(model === "default" ? [] : ["-m", model]), "-o", answerFile, "-"],
       stdin: brief,
+      guards: ["off", "off"],
     }]);
     assert.equal(readFileSync(`${f.stem}.prompt.md`, "utf8"), brief);
     assert.equal(readFileSync(answerFile, "utf8"), answer);

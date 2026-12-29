@@ -85,6 +85,7 @@ test("the Codex hook adds Codex routing and model roles without the plugin root 
     encoding: "utf8",
   });
   const out = runCodexHook("compact");
+  assert.ok(out.startsWith(`Flatpaper-stack plugin root: ${root}\n`));
   assert.match(out, /Invoke the `\$flatpaper-stack:flatpaper-mode` skill/);
   assert.match(out, /User instructions \(AGENTS\.md, direct requests\) take precedence\./);
   assert.doesNotMatch(out, /`\/?flatpaper-stack:flatpaper-mode`|TaskList/);
