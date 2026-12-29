@@ -34,9 +34,10 @@ export function advanceModeScan(path, state, isCodex = false, cwd) {
     state.scannedTo = from + end;
     const lines = buf.subarray(0, end).toString("utf8").split("\n");
     if (isCodex) {
-      const pending = new Map(state.pendingSkills);
-      state.usedMode = lines.some((line) => codexSkills(parseLine(line), pending, cwd).includes("flatpaper-mode"));
-      state.pendingSkills = state.usedMode ? [] : [...pending];
+      const scan = { pending: new Map(state.pendingSkills), pluginRoot: state.pluginRoot };
+      state.usedMode = lines.some((line) => codexSkills(parseLine(line), scan, cwd).includes("flatpaper-mode"));
+      state.pendingSkills = state.usedMode ? [] : [...scan.pending];
+      state.pluginRoot = scan.pluginRoot;
     } else state.usedMode = lines.some(invokesMode);
   } finally {
     closeSync(fd);
@@ -46,7 +47,7 @@ export function advanceModeScan(path, state, isCodex = false, cwd) {
 
 export function modeActive(input, { cache = true } = {}) {
   if (!cache) return advanceModeScan(input.transcript_path, {}, input.isCodex, input.sessionCwd);
-  const key = createHash("sha256").update(input.isCodex ? `codex-v2:${input.session_id}` : input.session_id).digest("hex");
+  const key = createHash("sha256").update(input.isCodex ? `codex-v3:${input.session_id}` : input.session_id).digest("hex");
   const dir = join(tmpdir(), "flatpaper-stack", "delegation");
   const file = join(dir, `${key}.json`);
   let state = {};

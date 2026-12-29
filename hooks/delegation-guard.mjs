@@ -227,7 +227,7 @@ function shellDenyReason(command, event) {
       : `The guard matches words anywhere in the command. If the word is in a commit message or PR body, write the text to a file and pass it with \`git commit -F <file>\` or \`--body-file <file>\`. ${isCodex ? "Use `apply_patch` to write to a temporary path. " : ""}${oneFile}. If two commands in one line tripped this, run them as separate ${isCodex ? "shell" : "Bash"} calls`;
     return `Matched ${match}. ${LOOKUP_REASON}. ${guidance}`;
   }
-  const { writes, unboundedReads, unknownTarget } = shellAccess(command, cwd);
+  const { writes, unboundedReads, unknownTarget } = shellAccess(command, cwd, isCodex);
   if (unknownTarget) return `${EDIT_REASON}. The guard could not determine a write target or working directory. Use literal paths. Delegate patches when the file targets are unknown`;
   if (writes.some((path) => productFile(path, event))) return EDIT_REASON;
   if (unboundedReads.some(({ path, lineLimit }) => existsSync(path) && largeRead(path, undefined, lineLimit))) {

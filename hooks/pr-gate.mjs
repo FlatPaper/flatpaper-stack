@@ -11,11 +11,11 @@ const requiredPasses = ["deslop", "no-comments", "technical-writing", "unslop"].
 }));
 
 function createsPr(command) {
-  return /(?:^|[^\w.-])gh\s+pr\s+(?:create|new)(?=$|[^\w-])/.test(command);
+  return /(?:^|[^\w.-])gh(?:\s+(?:-R|--repo)\s+[^\s;&|]+|\s+(?:-R[^\s;&|]+|--[\w-]+(?:=[^\s;&|]+)?))*\s+pr\s+(?:create|new)(?=$|[^\w-])/.test(command);
 }
 
 function missingPasses(transcript, { isCodex, sessionCwd }) {
-  const pending = new Map();
+  const scan = { pending: new Map() };
   const missing = new Set(requiredPasses);
   const record = (kind, value) => {
     if (typeof value !== "string") return;
@@ -32,7 +32,7 @@ function missingPasses(transcript, { isCodex, sessionCwd }) {
       continue;
     }
     if (isCodex) {
-      for (const name of codexSkills(entry, pending, sessionCwd)) record("Skill", name);
+      for (const name of codexSkills(entry, scan, sessionCwd)) record("Skill", name);
       if (!missing.size) break;
       continue;
     }

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { cachePlugin, codexFields, codexHome, loadedSkill, skillRead } from "./fixtures/codex-hooks.mjs";
+import { cachePlugin, codexFields, codexHome, loadedSkill, sessionStartRoot, skillRead } from "./fixtures/codex-hooks.mjs";
 
 const hook = fileURLToPath(new URL("../hooks/pr-gate.mjs", import.meta.url));
 const create = "gh pr create --body-file pr.md";
@@ -77,6 +77,9 @@ test("blocks PR creation after a flatpaper-mode slash command", (t) => {
 
 for (const command of [
   "gh pr new",
+  "gh -R owner/repo pr create",
+  "gh --repo owner/repo pr new",
+  "gh --repo=owner/repo pr create",
   "env FOO=1 gh pr create",
   "/opt/homebrew/bin/gh pr create",
   "if gh pr create; then :; fi",
@@ -90,7 +93,7 @@ for (const command of [
 }
 
 test("ignores unrelated commands while flatpaper-mode is active", (t) => {
-  for (const command of ["gh pr view", "gh pr created-list", "git commit -F message.txt"]) {
+  for (const command of ["gh pr view", "gh -R owner/repo pr list", "gh pr created-list", "git commit -F message.txt"]) {
     allowed(run(t, { lines: [mode], command }));
   }
 });
@@ -129,6 +132,20 @@ test("Codex allows PR creation with loaded skills and completed skill reads", (t
   ] }));
 });
 
+test("Codex PR gate counts completed shell reads at the SessionStart root", (t) => {
+  const plugin = "/fixture/custom flatpaper";
+  const shellRead = (name, exitCode = 0) => skillRead(name, exitCode, {
+    tool: "shell", command: ["bash", "-lc", `nl -ba './skills/${name}/SKILL.md'`], workdir: plugin,
+  });
+  const lines = [sessionStartRoot(plugin), ...shellRead("flatpaper-mode"), ...shellRead("deslop"),
+    ...shellRead("no-comments"), ...shellRead("technical-writing")];
+  const command = "gh -R owner/repo pr create";
+  const { status, stderr } = run(t, { codex: true, command, lines: [...lines, ...shellRead("unslop", 1)] });
+  assert.equal(status, 2, stderr);
+  assert.match(stderr, /missing .*\$flatpaper-stack:unslop\./);
+  allowed(run(t, { codex: true, command, lines: [...lines, ...shellRead("unslop")] }));
+});
+
 test("Codex native subagent, inactive session, and gate switch are exempt", (t) => {
   const lines = [loadedSkill("flatpaper-mode")];
   allowed(run(t, { codex: true, lines, agent_id: "child-thread" }));
@@ -148,7 +165,8 @@ test("Codex PR gate ignores repository skill reads for activation and passes", (
 });
 
 test("Codex PR gate recognizes both cmd and interactive stdin", (t) => {
-  for (const [tool, toolInput] of [["Bash", { cmd: create }], ["write_stdin", { chars: `${create}\n` }]]) {
+  for (const [tool, toolInput] of [["Bash", { cmd: create }], ["write_stdin", { chars: `${create}\n` }],
+    ["write_stdin", { chars: "echo hi\rgh -R owner/repo pr new\r" }]]) {
     const { status, stderr } = run(t, { codex: true, tool, toolInput, lines: [loadedSkill("flatpaper-mode")] });
     assert.equal(status, 2, stderr);
   }

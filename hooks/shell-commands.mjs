@@ -24,11 +24,12 @@ export function shellCommands(source) {
     let word;
     let quote;
     let redirect;
+    let descriptor;
     const add = (text) => { word = (word ?? "") + text; };
     const finishWord = () => {
       if (word === undefined) return;
       if (redirect) {
-        redirects.push([redirect, word]);
+        redirects.push([redirect, word, descriptor]);
         if (redirect === "<<" || redirect === "<<-") heredocs.push([word, redirect === "<<-"]);
         redirect = undefined;
       } else words.push(word);
@@ -58,7 +59,10 @@ export function shellCommands(source) {
           const value = arg === option ? args.shift() : arg.slice(option.length + Number(option.startsWith("--")));
           if (option === "--chdir" || (wrapper === "sudo" && option === "-D") || (wrapper === "env" && option === "-C")) directory = value;
         }
-        if (wrapper === "timeout") args.shift();
+        if (wrapper === "timeout") {
+          args.shift();
+          if (args[0] === "--") args.shift();
+        }
       }
       const [executable, ...params] = args;
       const name = executable && basename(executable);
@@ -114,8 +118,10 @@ export function shellCommands(source) {
         yield* scan(")");
         yield { scope: "exit" };
       } else if (char === ">" || char === "<" || (char === "&" && source[i] === ">")) {
-        if (!/^[0-9]+$/.test(word ?? "")) finishWord();
+        const fd = /^[0-9]+$/.test(word ?? "") ? word : undefined;
+        if (!fd) finishWord();
         word = undefined;
+        descriptor = fd;
         redirect = REDIRECTION.exec(source.slice(i - 1))[0];
         i += redirect.length - 1;
       } else if ("\n;|&)".includes(char)) {

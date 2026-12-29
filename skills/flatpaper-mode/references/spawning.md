@@ -115,7 +115,18 @@ The runner disables the delegation guard and PR gate in each Codex or Claude chi
 
 Use literal paths for write targets and directory changes. Use the session scratchpad, the temp directory, or `.agent/` for briefs and continuity. A repository folder named `scratchpad/` follows the product-file rules. Delegate `git apply` when it writes files. The hook allows read-only checks such as `git apply --check` and `git apply --stat`.
 
-The delegation guard inspects the shell command text. It cannot follow code passed to interpreters such as `python -c` or `node -e`. Follow the delegation rules when a script reads large files or writes product files.
+### Shell check limits
+
+The delegation guard checks shell command text for accidental edits by a cooperative agent. It is not a sandbox. It does not follow these forms reliably.
+
+- Code passed to interpreters such as `python -c` or `node -e`, and commands passed to `eval`.
+- Shell reassignment of `HOME`, `TMPDIR`, or `PWD`.
+- Conditional or piped `cd`.
+- Brace and glob expansion in targets.
+- `sed` `w` commands.
+- Combined short options for wrappers such as `env`, `sudo`, or `xargs`.
+
+Follow the delegation rules when a script reads large files or writes product files.
 
 ## Effort
 

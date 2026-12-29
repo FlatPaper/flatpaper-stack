@@ -12,7 +12,7 @@ export function readHookEvent() {
       action = { kind: "shell", command: tool.command ?? tool.cmd };
       break;
     case "write_stdin":
-      if (isCodex) action = { kind: "shell", command: tool.chars };
+      if (isCodex && typeof tool.chars === "string") action = { kind: "shell", command: tool.chars.replace(/\r\n?/g, "\n") };
       break;
     case "Edit":
     case "Write":

@@ -61,8 +61,8 @@ test("the Codex plugin registers both guards on the expected hook names", () => 
   const { hooks } = JSON.parse(read(hookPath));
   for (const { hooks: handlers } of hooks.PreToolUse) {
     for (const handler of handlers) {
-      assert.equal(handler.timeoutSec, 5);
-      assert.equal(Object.hasOwn(handler, "timeout"), false);
+      assert.equal(handler.timeout, 5);
+      assert.equal(Object.hasOwn(handler, "timeoutSec"), false);
     }
   }
   for (const [name, expected] of [

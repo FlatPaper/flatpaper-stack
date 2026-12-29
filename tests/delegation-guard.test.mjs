@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { cachePlugin, codexFields, codexHome, loadedSkill, skillRead } from "./fixtures/codex-hooks.mjs";
+import { cachePlugin, codexFields, codexHome, loadedSkill, sessionStartRoot, skillRead } from "./fixtures/codex-hooks.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const script = join(root, "hooks/delegation-guard.mjs");
@@ -462,6 +462,7 @@ for (const codex of [false, true]) {
   test(`${harness} shell blocks product-file writes`, (t) => {
     const s = session(t, { codex });
     mkdirSync(join(s.cwd, "ignored"));
+    mkdirSync(join(s.cwd, "src"));
     for (const command of [
       "sed -i '' 's/x/y/g' tracked.txt",
       "sed --in-place=.bak -e 's/x/y/g' tracked.txt",
@@ -479,13 +480,20 @@ for (const codex of [false, true]) {
       "cd .. && echo change > project/tracked.txt",
       "git apply change.patch", "git apply", "git apply - < ignored/change.patch",
       "git apply --stat --apply ignored/change.patch",
+      "git apply --check --apply ignored/change.patch", "git apply --apply --check ignored/change.patch",
       "patch -p1 < ignored/change.patch", "patch tracked.txt ignored/change.patch",
       "patch -i- ignored/file", "patch --input=- ignored/file",
       "gsed -i 's/x/y/' tracked.txt", "gawk -i inplace '{print}' tracked.txt",
       "ruby -i -pe 'gsub(/x/, /y/)' tracked.txt", "rsync -a ignored/copy .",
       "curl -o tracked.txt https://example.invalid", "curl --output=tracked.txt https://example.invalid",
+      "curl -sLo tracked.txt https://example.invalid", "curl -sL -otracked.txt https://example.invalid",
       `rsync -t '${s.home}/source' .`, "unlink tracked.txt", "cp ignored/source .", "cp ignored/source ignored/extra .", "mv ignored/source .",
+      'cp "$TMPDIR/tracked.txt" .', 'cp "$HOME/tracked.txt" .', 'cp "$PWD/ignored/tracked.txt" .',
+      'mv "$TMPDIR/tracked.txt" .', 'mv "$HOME/tracked.txt" .', 'mv "$PWD/ignored/tracked.txt" .',
+      'mv "$TMPDIR/tracked.txt" src/',
+      'cp -t . "$TMPDIR/tracked.txt"', 'cp -vt . "$TMPDIR/tracked.txt"',
       "timeout -k 1s 2s touch tracked.txt", "nice -n 5 touch tracked.txt",
+      "timeout 2s -- touch tracked.txt",
       "stdbuf -o L -e0 touch tracked.txt", "ionice -c 2 -n 0 touch tracked.txt",
       "sudo --user nobody -g staff -- touch tracked.txt", "xargs -I '{}' -n 1 rm '{}'", "xargs -r unlink",
       `pushd '${s.cwd}' && touch tracked.txt`,
@@ -495,6 +503,7 @@ for (const codex of [false, true]) {
 
   test(`${harness} shell allows scratch, session prose, and git metadata commands`, (t) => {
     const s = session(t, { codex });
+    mkdirSync(join(s.cwd, "ignored"));
     for (const command of [
       `cat > '${s.home}/commit message' <<'EOF'\nCommit message\nEOF`,
       `printf '%s' body | tee "$TMPDIR/pr body.md"`,
@@ -503,6 +512,9 @@ for (const codex of [false, true]) {
       "mkdir -p scratchpad/new .agent",
       "printf state > .agent/CONTINUITY.md",
       "cp tracked.txt ignored/copy",
+      'cp -vt ignored "$TMPDIR/tracked.txt"', 'mv "$HOME/tracked.txt" ignored', 'cp "$SOURCE" ignored/copy',
+      'mkdir -p "$TMPDIR/sub" && cd "$TMPDIR/sub" && cat > brief.md <<EOF\nbrief\nEOF',
+      'mkdir -p "$TMPDIR/sub/nested" && cd "$TMPDIR/sub" && touch brief.md',
       "cat > ignored/brief.md <<'EOF'\ncat > tracked.txt\nEOF",
       "sed -i .bak 's/x/y/g' ignored/brief.md",
       "echo 'the example > tracked.txt' # > tracked.txt",
@@ -513,6 +525,8 @@ for (const codex of [false, true]) {
       "patch --dry-run -p1 < ignored/input.patch", "patch ignored/original ignored/input.patch",
       `pushd '${s.home}' && touch brief.md`,
       "timeout --signal=TERM 1s touch ignored/brief.md",
+      "timeout 2s -- touch ignored/brief.md",
+      'curl -sLo "$TMPDIR/download" https://example.invalid', "curl -XPOST https://example.invalid",
       "printf hi > /dev/null",
     ]) assert.equal(s.run("Bash", { command }), "", command);
     symlinkSync(join(s.cwd, "tracked.txt"), join(s.home, "product-link"));
@@ -526,6 +540,9 @@ for (const codex of [false, true]) {
       'unlink "`printf tracked.txt`"', 'cd "$DIR" && touch tracked.txt',
       'pushd "$(printf .)" && touch tracked.txt', 'cd - && touch tracked.txt',
       'cp ignored/source "$TARGET"',
+      'cp "$SOURCE" .', 'cp -vt . "$SOURCE"',
+      'curl -O https://example.invalid/tracked.txt', 'curl -sLO https://example.invalid/tracked.txt',
+      'curl --remote-name https://example.invalid/tracked.txt',
     ]) assert.match(denied(s.run("Bash", { command }), "edit"), /Use literal paths/);
     assert.equal(s.run("Bash", { command: 'cd "$TMPDIR" && touch brief.md' }), "");
     assert.equal(s.run("Bash", { command: 'pushd "$HOME" && touch brief.md' }), "");
@@ -543,6 +560,9 @@ for (const codex of [false, true]) {
       'head -n -0 "large file.txt"', 'cat "large file.txt" | wc',
       'cat "large file.txt" | head -301', 'cat "large file.txt" | head -50 tracked.txt',
       'cat "large file.txt" | wc -l tracked.txt', 'cat "large file.txt" > /dev/null | head -50',
+      'cat "large file.txt" 1>/dev/null | head -50', 'nl -ba "large file.txt"', 'nl -ba "large file.txt" | head -301',
+      'cat "large file.txt" | sed -n \'1,$p\'', 'cat "large file.txt" | sed -n \'1,50p\' tracked.txt',
+      'sed -n \'1,301p;302q\' "large file.txt"', 'tail -n -301 "large file.txt"',
       'tail -n +100 "large file.txt"', 'sed 301q "large file.txt"', "sed -n '1,+300p' \"large file.txt\"",
     ]) denied(s.run("Bash", { command }));
     for (const command of [
@@ -552,6 +572,9 @@ for (const codex of [false, true]) {
       'tail --lines=300 "large file.txt"', 'tail "large file.txt"',
       'tail -n +101 "large file.txt"', 'tail --lines=+101 < "large file.txt"',
       'cat "large file.txt" | wc -l', 'cat < "large file.txt" | head -50', 'cat "large file.txt" | head -50',
+      'cat "large file.txt" 2>/dev/null | head -50', 'nl -ba "large file.txt" | head -50',
+      'nl -ba "large file.txt" | sed -n \'1,50p\'', 'cat "large file.txt" | sed -n \'1,50p\'',
+      'sed -n \'1,50p;51q\' "large file.txt"', 'tail -n -50 "large file.txt"',
       'sed 300q "large file.txt"', "sed -n '101,+299p' \"large file.txt\"",
     ]) assert.equal(s.run("Bash", { command }), "", command);
     assert.equal(s.run("Bash", { command: 'cat "large file.txt"' }, { agent_id: "delegate-1" }), "");
@@ -604,6 +627,8 @@ test("Codex accepts cmd, honors workdir, and guards interactive shell text", (t)
   assert.equal(s.run("Bash", { cmd: "touch tracked.txt", workdir: "ignored" }), "");
   assert.equal(s.run("Bash", { cmd: "touch tracked.txt", workdir: s.home }), "");
   denied(s.run("write_stdin", { chars: "touch tracked.txt\n" }), "edit");
+  denied(s.run("write_stdin", { chars: "echo ok\rtouch tracked.txt\r" }), "edit");
+  assert.equal(s.run("write_stdin", { chars: "echo ok\r\ntouch ignored/brief.md\r\n" }), "");
   assert.equal(s.run("write_stdin", { chars: "" }), "");
   assert.match(denied(s.run("Bash", { cmd: "echo find" }, { model: undefined })), /apply_patch.*starting Codex/);
 });
@@ -615,7 +640,7 @@ test("Claude events carrying a model still use Claude activation and guidance", 
   assert.doesNotMatch(reason, /apply_patch/);
 });
 
-test("Codex ignores checkout skill reads and accepts the installed root from SessionStart", (t) => {
+test("Codex ignores unrelated checkout skill reads and accepts CLAUDE_PLUGIN_ROOT", (t) => {
   const installed = "/fixture/installed flatpaper";
   const s = session(t, { codex: true, active: false, env: { CLAUDE_PLUGIN_ROOT: installed } });
   const append = (...rows) => appendFileSync(s.transcript, rows.map((row) => JSON.stringify(row) + "\n").join(""));
@@ -625,6 +650,36 @@ test("Codex ignores checkout skill reads and accepts the installed root from Ses
   assert.equal(s.run("Bash", { cmd: "touch tracked.txt" }), "");
   append(...local(installed));
   denied(s.run("Bash", { cmd: "touch tracked.txt" }), "edit");
+});
+
+test("Codex remembers the SessionStart plugin root across hook invocations", (t) => {
+  const installed = "/fixture/custom flatpaper";
+  const s = session(t, { codex: true, lines: [JSON.stringify(sessionStartRoot(installed))] });
+  const command = ["bash", "-lc", `nl -ba '${installed}/skills/flatpaper-mode/SKILL.md'`];
+  const appendRead = (exitCode) => appendFileSync(s.transcript, skillRead("flatpaper-mode", exitCode, { command, tool: "shell_command" })
+    .map((row) => JSON.stringify(row) + "\n").join(""));
+  assert.equal(s.run("Bash", { command: "touch tracked.txt" }), "");
+  appendRead(1);
+  assert.equal(s.run("Bash", { command: "touch tracked.txt" }), "");
+  appendRead(0);
+  denied(s.run("Bash", { command: "touch tracked.txt" }), "edit");
+});
+
+test("Codex counts a shell command skill read under the hook's own plugin root", (t) => {
+  const lines = skillRead("flatpaper-mode", 0, { command: "nl -ba ./skills/flatpaper-mode/SKILL.md", workdir: root, tool: "shell_command" });
+  const s = session(t, { codex: true, lines: lines.map((row) => JSON.stringify(row)) });
+  denied(s.run("Bash", { command: "touch tracked.txt" }), "edit");
+});
+
+test("only Claude expands CLAUDE_CODE_TMPDIR for scratch paths", (t) => {
+  for (const codex of [false, true]) {
+    const scratch = mkdtempSync(join(tmpdir(), "flatpaper-claude-scratch-"));
+    t.after(() => rmSync(scratch, { recursive: true, force: true }));
+    const s = session(t, { codex, env: { CLAUDE_CODE_TMPDIR: scratch } });
+    const result = s.run("Bash", { command: 'printf hi > "$CLAUDE_CODE_TMPDIR/brief.md"' });
+    if (codex) assert.match(denied(result, "edit"), /Use literal paths/);
+    else assert.equal(result, "");
+  }
 });
 
 test("Claude guards tracked scratchpad source and allows actual session scratch", (t) => {
