@@ -7,6 +7,8 @@ color: yellow
 
 # Flatpaper mode
 
+On Codex, read [Run flatpaper-stack in Codex](references/codex-tools.md) first.
+
 Bundled skills live at `../<name>/SKILL.md` from this file. When a trigger below names one, read its SKILL.md before acting on it. Most are user-only, so never invoke them. The exceptions are `architect`, `unslop`, `no-comments`, and `technical-writing`. Invoke those with the Skill tool, so a project hook that checks for them sees the call. Put this file's absolute path in every `flatpaper-agent` prompt.
 
 ## Task list

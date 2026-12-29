@@ -35,6 +35,8 @@ When the models file is missing and it matters, ask whether the user wants to pi
 
 ## Get set up
 
+On Codex, read [Run flatpaper-stack in Codex](../flatpaper-mode/references/codex-tools.md) for the main session's skill and tool names.
+
 1. Install per the [README](../../README.md), then start a new session so the skills load.
 2. Run [`/flatpaper-stack:setup-flatpaper-stack`](../setup-flatpaper-stack/SKILL.md). It finds the Claude, Codex, and Gemini models this Claude Code can use, asks for a reasoning budget, maps a model to each role, and writes the models file. Skills use the resolved table per `../flatpaper-mode/references/spawning.md` before they spawn subagents. Then it offers once each to generate a verification skill and a formal verification skill for the project, unless the project already has one.
 3. Start a real task with `/flatpaper-stack:flatpaper-mode`, a goal, and a check that can pass or fail.

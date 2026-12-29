@@ -1,6 +1,6 @@
 # flatpaper-stack
 
-A Claude Code plugin for agent work you can check and review later. It is FlatPaper's taste on poteto's [pstack](https://github.com/cursor/plugins/tree/main/pstack). I ported it to my developer environment, added features from [pstack-claude](https://github.com/michael-denyer/pstack-claude), and changed the parts I'd do differently.
+A plugin for Claude Code and Codex CLI for agent work you can check and review later. It is FlatPaper's taste on poteto's [pstack](https://github.com/cursor/plugins/tree/main/pstack). I ported it to my developer environment, added features from [pstack-claude](https://github.com/michael-denyer/pstack-claude), and changed the parts I'd do differently.
 
 Three ideas carry it:
 
@@ -12,7 +12,7 @@ Three ideas carry it:
 
 **Required**
 
-- [Claude Code](https://code.claude.com), a recent version.
+- [Claude Code](https://code.claude.com) or Codex CLI 0.180.0 or later.
 - `git`.
 
 **Recommended**
@@ -20,7 +20,7 @@ Three ideas carry it:
 | Tool | Used for | Without it |
 |---|---|---|
 | [`gh`](https://cli.github.com), logged in | Reading PRs, issues, and history in `why`, `recall`, and PR work | Those steps say they couldn't check GitHub |
-| Codex CLI 0.180.0 or later | Codex models for roles, including cross-family reviews in `arena`, `interrogate`, `architect`, and `show-me-your-work` | Those seats fall back to Claude or are skipped, and the skill says so |
+| Codex CLI 0.180.0 or later when Claude Code is the main session | Codex models for roles, including cross-family reviews in `arena`, `interrogate`, `architect`, and `show-me-your-work` | Those seats fall back to Claude or are skipped, and the skill says so |
 | Node 22.18+ (or 23.6+), Bun 1.1.5+, or Deno 2.0+ | `statechart` and the formal-verification skills | Those skills can't run |
 | [`mise`](https://mise.jdx.dev) | `statechart` installs TLC and Java through it on the first TLA+ run, and Lean when it isn't found, which needs the network | `statechart` can't run in TLA+ mode |
 | Lean v4.34.1 | `statechart` uses `lean` and `lake` at v4.34.1, found via `LEAN_SYSROOT` or `PATH`, else installed through `mise` | Lean mode can't run without one of those, or on a platform with no pinned `mise` asset, such as Windows |
@@ -52,6 +52,15 @@ Optional: run `/flatpaper-stack:setup-flatpaper-stack` once to pick a model for 
 
 To add Codex models, install the Codex CLI, put `codex` on `PATH`, and run `codex login`. Flatpaper-stack calls the CLI through `<plugin>/scripts/seat/seat-run.mjs`. See [Codex seats](skills/flatpaper-mode/references/spawning.md#codex-seats) for usage and sandbox settings.
 
+## Install on Codex
+
+```bash
+codex plugin marketplace add FlatPaper/flatpaper-stack
+codex plugin add flatpaper-stack@flatpaper-stack
+```
+
+Start a new Codex session and type `$flatpaper-mode` to select `flatpaper-stack:flatpaper-mode` from the skill picker. Review and trust the `SessionStart` hook with `/hooks` to load routing and the resolved model table automatically. See [Run flatpaper-stack in Codex](skills/flatpaper-mode/references/codex-tools.md) for tool mappings and Claude Code-only features.
+
 ## How to use it
 
 ```
@@ -74,7 +83,7 @@ Role choices use three layers, in order of increasing precedence: bundled `model
 
 For a repo override, add role lines to `.agents/models.md` with the same format as the user file, for example `how explorer: claude/sonnet:medium`. An empty value selects no entries. A repo can restrict providers with `providers: claude`. `parent` is always allowed. If any entry is unusable, the resolver skips the whole line and tries the next layer. Codex entries require the `codex` CLI on `PATH`. Named Codex models and efforts are checked against the local Codex cache when it is readable.
 
-On startup, resume, clear, and compaction, `hooks/session-start.sh` adds the resolved model table to the session context. `session hook: off` turns the table off with the rest of the hook's output. Run `node scripts/resolve-models.mjs` to see the effective table and skipped lines. Run `node scripts/resolve-models.mjs --check` to validate configuration. The check reports provider restrictions only for repository lines. User lines blocked by repository providers still appear as skipped in the effective table. The check exits 0 in both cases. Valid configuration prints nothing. Problems print one JSON object with a `systemMessage` warning. The SessionStart hook runs this check on startup, resume, and clear, even with `session hook: off`. Its JSON warning does not enter the model context.
+On startup, resume, clear, and compaction, `hooks/session-start.sh` adds the resolved model table to the session context. Codex also runs the hook on fork. `session hook: off` turns the table off with the rest of the hook's output. Run `node scripts/resolve-models.mjs` to see the effective table and skipped lines. Run `node scripts/resolve-models.mjs --check` to validate configuration. The check reports provider restrictions only for repository lines. User lines blocked by repository providers still appear as skipped in the effective table. The check exits 0 in both cases. Valid configuration prints nothing. Problems print one JSON object with a `systemMessage` warning. The Claude Code `SessionStart` hook runs this check on startup, resume, and clear, even with `session hook: off`. Its JSON warning does not enter the model context.
 
 To change the shipped defaults, edit `models.json`, then run `node scripts/stamp-models.mjs` to update the setup template. Skills name roles without copying their defaults.
 

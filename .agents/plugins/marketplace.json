@@ -1,0 +1,21 @@
+{
+  "name": "flatpaper-stack",
+  "interface": {
+    "displayName": "Flatpaper Stack"
+  },
+  "plugins": [
+    {
+      "name": "flatpaper-stack",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL",
+        "products": ["CODEX"]
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
