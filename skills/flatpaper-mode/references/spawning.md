@@ -11,7 +11,7 @@ If the resolver cannot run, use `parent` for every role and say so.
 A value is `<provider>/<model>:<effort>`, a list of them, or `parent:<effort>`. `none` means no entries. A default written without an effort means `medium`.
 
 - `parent`: leave `model` unset, so the subagent runs on the parent model.
-- `claude/<alias>`: set the Agent `model` to the alias.
+- `claude/<alias>`: set the Agent `model` to the alias in Claude Code. In other main sessions, run a Claude seat as described below.
 - `codex/<model>`: run a Codex seat as described below.
 - `gemini/<name>`: the Gemini agent or MCP tool that the name refers to.
 - A list runs one subagent per entry, so its length sets the fan-out.
@@ -49,7 +49,7 @@ If the matched model is unavailable, pass `default`. If the log reports an unsup
 
 ### Run a seat
 
-Here `<plugin>` is flatpaper-stack's absolute plugin path. The available provider is `codex`.
+Here `<plugin>` is flatpaper-stack's absolute plugin path. The available providers are `codex` and `claude`.
 
 ```sh
 "<plugin>/scripts/seat/seat-run.mjs" <provider> <cwd> <model|default> <effort> <prompt-file> [read-only] [--agent <path>]
@@ -66,28 +66,38 @@ For `brief.md`, the runner writes `brief.prompt.md` and Codex writes `brief.answ
 
 Start one Bash command per seat with `run_in_background: true` and the description `Codex: <task>`. End your turn and read the background command's output file when the completion notification arrives. When more than one seat has finished, read all their output files in one Bash call. Call `TaskStop` on the background command to stop the seat.
 
-Codex seats have no Claude Agent options, subagent MCP tools, `SendMessage`, or Claude wake-ups. Use a Claude seat when the task requires those capabilities.
+Codex seats have no Claude Agent options, subagent MCP tools, `SendMessage`, or Claude wake-ups. Use an Agent call when the task requires those capabilities.
 
 ### Logs and exit codes
 
-The runner prints only the final answer on stdout. It prints `seat progress log: <path>` on stderr. For `brief.md`, it appends Codex stdout and stderr to `brief.seat.log`, including with `--agent`. Each run adds these markers.
+The runner prints only the final answer on stdout. It prints `seat progress log: <path>` on stderr. For `brief.md`, it appends the child's raw stdout and stderr to `brief.seat.log`, including with `--agent`. Each run adds these markers.
 
 ```text
 [seat] start provider=<id> model=<model> effort=<effort> mode=<read-only|write>
 [seat] end status=<completed|failed> exit=<code>
 ```
 
-An unknown provider or invalid runner arguments exit 2. The runner otherwise returns the Codex exit code. Codex also exits 2 for argument errors, which can happen when an outdated Codex CLI rejects a flag.
+An unknown provider or invalid runner arguments exit 2. The runner passes through a nonzero child exit code. Codex also exits 2 for argument errors, which can happen when an outdated Codex CLI rejects a flag.
 
 On a non-zero exit, read the end of the seat log for the cause.
 
-If Codex exits 0 with an empty answer, the runner logs `[seat] empty answer; retrying once` and runs it again. A second empty answer exits 3 and adds `reason=empty-answer` to the end marker. Treat exit 3 as a failed spawn and use the caller's fallback.
+If the child exits 0 with an empty answer, the runner logs `[seat] empty answer; retrying once` and runs it again. If the retry also exits 0 with an empty answer, the runner exits 3 and adds `reason=empty-answer` to the end marker. Treat exit 3 as a failed spawn and use the caller's fallback.
 
 ### Codex sandbox
 
 The runner selects `workspace-write` by default and `read-only` when requested. On macOS, the read-only sandbox refuses Git and temporary file writes. If a reviewer needs those operations, use write mode with a throwaway detached worktree at the reviewed head as `<cwd>`.
 
-Workspace writes still block network and localhost access unless `~/.codex/config.toml` sets `network_access = true` under `[sandbox_workspace_write]`. Claude Code's sandbox can also restrict outbound hosts. If network checks are blocked, use a Claude reviewer. If the user required Codex, report the blocked checks and leave the review pending. Use a Claude seat for browser checks. Never run a Codex seat with full access.
+Workspace writes still block network and localhost access unless `~/.codex/config.toml` sets `network_access = true` under `[sandbox_workspace_write]`. Claude Code's sandbox can also restrict outbound hosts. If network checks are blocked, use a Claude reviewer. If the user required Codex, report the blocked checks and leave the review pending. In Claude Code, use an Agent call for browser checks. Never run a Codex seat with full access.
+
+### Claude seats outside Claude Code
+
+When the main session runs outside Claude Code and a role uses `claude/*`, pass `claude` as the provider and the name after `claude/` as the model. Pass `default` to use the CLI's configured model. Use an authenticated Claude CLI on `PATH`. From a Codex main session, pass `--codex-parent` to `resolve-models.mjs` so the resolver skips `claude/*` entries when the Claude CLI is missing.
+
+The runner starts `claude -p --output-format json` in `<cwd>` and sends the combined prompt on stdin. It returns the JSON `result` as the answer. A missing result or `is_error: true` counts as an empty answer. The seat log retains the raw JSON.
+
+Read-only seats use `--permission-mode plan`. Write seats use `--permission-mode acceptEdits` and pre-approve `Bash`, `Read`, `Edit`, `Write`, `Grep`, and `Glob`. Both modes deny calls that would prompt with `--permission-prompts none`. These are Claude tool permissions. Use a separate sandbox if you need to enforce filesystem isolation.
+
+The runner disables the flatpaper delegation guard and PR gate in the Claude child process. The parent keeps its settings.
 
 ## Effort
 

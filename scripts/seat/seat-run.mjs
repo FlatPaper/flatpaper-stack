@@ -8,7 +8,7 @@ import { PROVIDERS } from "./providers/index.mjs";
 /** @typedef {"read-only" | "write"} Mode */
 /** @typedef {{ provider: string; cwd: string; model: string; effort: string; promptFile: string; mode: Mode; agentFile?: string }} SeatRequest */
 /** @typedef {SeatRequest & { combinedPromptFile: string; logFile: string }} Prepared */
-/** @typedef {{ command: string; args: string[]; stdinFile?: string; answerFile: string }} Launch */
+/** @typedef {{ command: string; args: string[]; cwd?: string; env?: NodeJS.ProcessEnv; stdinFile?: string } & ({ answerFile: string } | { parseStdout(stdout: string): string })} Launch */
 /** @typedef {{ launch(req: Prepared): Launch }} Provider */
 
 /** @returns {never} */
@@ -91,29 +91,40 @@ function appendLifecycleLine(path, line) {
   }
 }
 
-/** @param {Launch} launch @param {string} logFile @returns {Promise<number>} */
+/** @param {Launch} launch @param {string} logFile @returns {Promise<{ code: number; answer: string }>} */
 async function runOnce(launch, logFile) {
-  rmSync(launch.answerFile, { force: true });
+  if ("answerFile" in launch) rmSync(launch.answerFile, { force: true });
   const log = openSync(logFile, "a");
   /** @type {number | "ignore"} */
   let stdin = "ignore";
   let child;
   try {
     if (launch.stdinFile !== undefined) stdin = openSync(launch.stdinFile, "r");
-    child = spawn(launch.command, launch.args, { stdio: [stdin, log, log] });
+    child = spawn(launch.command, launch.args, {
+      cwd: launch.cwd,
+      env: launch.env,
+      stdio: [stdin, "parseStdout" in launch ? "pipe" : log, log],
+    });
   } finally {
     closeSync(log);
     if (typeof stdin === "number") closeSync(stdin);
   }
+  /** @type {Buffer[]} */
+  const chunks = [];
+  child.stdout?.on("data", chunk => chunks.push(chunk));
   /** @param {NodeJS.Signals} signal */
   const forward = signal => { child.kill(signal); };
   const signals = /** @type {const} */ (["SIGINT", "SIGTERM", "SIGHUP"]);
   for (const signal of signals) process.on(signal, forward);
   try {
-    return await new Promise((resolveCode, reject) => {
+    const code = await new Promise((resolveCode, reject) => {
       child.once("error", reject);
       child.once("close", (status, signal) => resolveCode(status ?? (signal ? 128 + constants.signals[signal] : 1)));
     });
+    if ("answerFile" in launch) return { code, answer: readAnswer(launch.answerFile) };
+    const stdout = Buffer.concat(chunks);
+    appendFileSync(logFile, stdout);
+    return { code, answer: launch.parseStdout(stdout.toString("utf8")) };
   } finally {
     for (const signal of signals) process.off(signal, forward);
   }
@@ -133,15 +144,14 @@ async function main() {
   console.error(`seat progress log: ${req.logFile}`);
   appendLifecycleLine(req.logFile, `[seat] start provider=${req.provider} model=${req.model} effort=${req.effort} mode=${req.mode}`);
   let code = 1;
+  let answer;
   let reason = "";
   try {
     const launch = PROVIDERS[req.provider].launch(req);
-    code = await runOnce(launch, req.logFile);
-    let answer = readAnswer(launch.answerFile);
+    ({ code, answer } = await runOnce(launch, req.logFile));
     if (code === 0 && answer.trim() === "") {
       appendLifecycleLine(req.logFile, "[seat] empty answer; retrying once");
-      code = await runOnce(launch, req.logFile);
-      answer = readAnswer(launch.answerFile);
+      ({ code, answer } = await runOnce(launch, req.logFile));
     }
     if (code === 0 && answer.trim() === "") {
       code = 3;
