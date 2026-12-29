@@ -29,7 +29,7 @@ function session(t, { active = true, env = {}, lines, nodeArgs = [], timeout = 5
   writeFileSync(transcript, (lines ?? (active ? [marker] : [JSON.stringify({ type: "user", message: { content: "hello" } })])).join("\n") + "\n");
   const input = { session_id: "test-session", transcript_path: transcript, cwd };
   const run = (tool_name, tool_input, extra = {}) => {
-    const r = spawnSync("node", [...nodeArgs, script], {
+    const r = spawnSync(process.execPath, [...nodeArgs, script], {
       input: typeof extra === "string" ? extra : JSON.stringify({ ...input, tool_name, tool_input, ...extra }),
       env: { PATH: process.env.PATH, HOME: home, TMPDIR: home, ...env },
       encoding: "utf8",
@@ -266,13 +266,14 @@ test("Agent checks only active flatpaper-mode sessions", (t) => {
   assert.equal(session(t, { active: false }).run("Agent", { ...agent, prompt: "Fix the bug." }), "");
 });
 
-test("Agent checks routing and override effort for an installed Codex role", (t) => {
-  const s = session(t);
+test("Agent checks routing and override effort for a Codex role when the CLI is on PATH", (t) => {
+  const env = {};
+  const s = session(t, { env });
+  env.PATH = join(s.home, "bin");
+  mkdirSync(env.PATH);
   modelFile(join(s.home, ".claude/flatpaper-stack"), "bug-fix: codex/default:high\n");
   assert.equal(s.run("Agent", { ...agent, model: undefined }), "");
-  const plugins = join(s.home, ".claude/plugins");
-  mkdirSync(plugins);
-  writeFileSync(join(plugins, "installed_plugins.json"), JSON.stringify({ plugins: { "model-seats@local": [], "codex@local": [] } }));
+  writeFileSync(join(env.PATH, "codex"), "#!/bin/sh\nexit 99\n", { mode: 0o755 });
   const reason = denied(s.run("Agent", agent), "agent");
   assert.match(reason, /bug-fix.*Codex seat.*references\/spawning\.md.*Model override:.*Claude-only tools or references\/spawning\.md sends the spawn to a fallback/);
   const override = { ...agent, prompt: bugFixOverride, model: "haiku" };
