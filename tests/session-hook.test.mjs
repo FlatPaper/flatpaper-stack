@@ -87,12 +87,15 @@ test("the hook appends the resolver's plain-text output unchanged, including ski
   t.after(() => rmSync(home, { recursive: true, force: true }));
   mkdirSync(join(home, ".claude/flatpaper-stack"), { recursive: true });
   writeFileSync(join(home, ".claude/flatpaper-stack/models.md"), "judgment and prose: parent:max\nhow explorer: codex/default:high\n");
-  const env = { PATH: process.env.PATH, CLAUDE_PLUGIN_ROOT: root, HOME: home };
-  const table = execFileSync(process.execPath, [join(root, "scripts/resolve-models.mjs")], { env, encoding: "utf8" });
+  mkdirSync(join(home, ".git"));
+  mkdirSync(join(home, ".agents"));
+  writeFileSync(join(home, ".agents/models.md"), "providers: claude\n");
+  const options = { cwd: home, env: { PATH: process.env.PATH, CLAUDE_PLUGIN_ROOT: root, HOME: home }, encoding: "utf8" };
+  const table = execFileSync(process.execPath, [join(root, "scripts/resolve-models.mjs")], options);
   assert.match(table, /^judgment and prose: parent:max  \[user\]$/m);
-  assert.match(table, /^skipped how explorer: codex\/default:high \[user\]/m);
+  assert.match(table, /^skipped how explorer: codex\/default:high \[user\].*provider codex is blocked/m);
   for (const args of [[], ["compact"]]) {
-    const out = execFileSync(join(root, "hooks/session-start.sh"), args, { env, encoding: "utf8" });
+    const out = execFileSync(join(root, "hooks/session-start.sh"), args, options);
     assert.equal(out, context + (args.length ? compactContext : "") + heading + table);
   }
 });

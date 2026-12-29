@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 import { parseCatalog, parseRef } from "./stamp-models.mjs";
@@ -54,24 +54,32 @@ function configuredCatalogPath(home) {
   return path?.startsWith("~/") ? join(home, path.slice(2)) : path ?? null;
 }
 
-export function readInstalled(home) {
-  const plugins = new Set(Object.keys(readJSON(join(home, ".claude/plugins/installed_plugins.json"))?.plugins ?? {}));
+function hasCodex(pathEnv) {
+  return pathEnv?.split(delimiter).some((dir) => {
+    const path = join(dir, "codex");
+    try {
+      if (!statSync(path).isFile()) return false;
+      accessSync(path, constants.X_OK);
+      return true;
+    } catch { return false; }
+  }) ?? false;
+}
+
+export function readInstalled(home, pathEnv = process.env.PATH) {
   const catalogPath = configuredCatalogPath(home);
   const sources = [readJSON(join(home, ".codex/models_cache.json")), catalogPath && readJSON(catalogPath)]
     .filter((source) => Array.isArray(source?.models));
   const codexModels = sources.length ? new Map(sources.flatMap((source) => source.models)
     .filter((m) => typeof m?.slug === "string")
     .map((m) => [m.slug, new Set((Array.isArray(m.supported_reasoning_levels) ? m.supported_reasoning_levels : []).map((l) => l?.effort))])) : null;
-  return { plugins, codexModels };
+  return { codexAvailable: hasCodex(pathEnv), codexModels };
 }
 
 function entryProblems(ref, installed, providers) {
   const problems = [];
   if (ref.provider !== "parent" && providers && !providers.has(ref.provider)) problems.push(`provider ${ref.provider} is blocked by repo providers:`);
   if (ref.provider !== "codex") return problems;
-  for (const plugin of ["model-seats", "codex"]) {
-    if (![...installed.plugins].some((key) => key.startsWith(`${plugin}@`))) problems.push(`codex/${ref.model} needs the ${plugin} plugin`);
-  }
+  if (!installed.codexAvailable) problems.push(`codex/${ref.model} needs the Codex CLI on PATH`);
   if (installed.codexModels && !["matched", "default"].includes(ref.model)) {
     const efforts = installed.codexModels.get(ref.model);
     if (!efforts) problems.push(`Codex model ${ref.model} is absent from models_cache.json`);
@@ -128,7 +136,7 @@ function readLayer(path, source) {
 
 const formatRef = (ref) => `${ref.provider === "parent" ? "parent" : `${ref.provider}/${ref.model}`}:${ref.effort}`;
 
-export function loadModelTable({ cwd, home }) {
+export function loadModelTable({ cwd, home, pathEnv }) {
   const path = fileURLToPath(new URL("../models.json", import.meta.url));
   const catalogText = readFileSync(path, "utf8");
   const catalog = parseCatalog(catalogText);
@@ -138,7 +146,7 @@ export function loadModelTable({ cwd, home }) {
   const root = repoRoot(cwd);
   const layers = [bundled, readLayer(join(home, ".claude/flatpaper-stack/models.md"), "user")];
   if (root) layers.push(readLayer(join(root, ".agents/models.md"), "repo"));
-  const installed = readInstalled(home);
+  const installed = readInstalled(home, pathEnv);
   return { table: resolve(catalog, layers, installed), problems: check(catalog, layers, installed) };
 }
 

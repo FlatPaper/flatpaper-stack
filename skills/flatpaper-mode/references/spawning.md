@@ -12,6 +12,7 @@ A value is `<provider>/<model>:<effort>`, a list of them, or `parent:<effort>`. 
 
 - `parent`: leave `model` unset, so the subagent runs on the parent model.
 - `claude/<alias>`: set the Agent `model` to the alias.
+- `codex/<model>`: run a Codex seat as described below.
 - `gemini/<name>`: the Gemini agent or MCP tool that the name refers to.
 - A list runs one subagent per entry, so its length sets the fan-out.
 
@@ -31,16 +32,65 @@ A model the user names (`sonnet`, `opus`, `haiku`, `fable`, or a Codex model) wi
 
 ## Codex seats
 
-A `codex/*` value runs as a Codex seat through the model-seats plugin. Load its `seat` skill and follow it. The resolver drops `codex/*` lines when model-seats is missing.
+Use an authenticated Codex CLI on `PATH`. The resolver treats `codex/*` entries as unusable when the Codex CLI is missing.
 
-- Pass `read-only` for every seat whose Claude spawn would use `subagent_type: Explore`.
-- When the Claude spawn would use `subagent_type: "flatpaper-stack:<name>"`, pass `--agent <plugin>/skills/flatpaper-mode/codex-agents/<name>.md`. Here `<plugin>` is flatpaper-stack's absolute plugin path.
+### Model and effort
+
+Pass the model name after `codex/` to the runner. For `codex/default`, pass `default` to use the CLI's configured model. For `codex/matched`, use the model at the parent's tier.
+
+| Parent tier | Codex model |
+|---|---|
+| Fable | `gpt-6-astra` |
+| Opus | `gpt-6.1-sol` |
+| Sonnet | `gpt-6.1-terra` |
+| Haiku | `gpt-6-luna` |
+
+If the matched model is unavailable, pass `default`. If the log reports an unsupported reasoning effort, rerun at the highest effort the CLI accepts for that model and report the change.
+
+### Run a seat
+
+Here `<plugin>` is flatpaper-stack's absolute plugin path. The available provider is `codex`.
+
+```sh
+"<plugin>/scripts/seat/seat-run.mjs" <provider> <cwd> <model|default> <effort> <prompt-file> [read-only] [--agent <path>]
+```
+
+- Start every Codex brief with `Read <path>/worker.md before anything else.`, just like an Agent kickoff. Here `<path>` is the absolute path to flatpaper-stack's `skills/flatpaper-mode` folder. The runner adds no preamble.
+- Pass `read-only` for every seat whose Claude spawn would use `subagent_type: Explore`. Omit it to allow workspace writes. Give concurrent writers separate worktrees as their `<cwd>`.
+- When the Claude spawn would use `subagent_type: "flatpaper-stack:<name>"`, pass `--agent <plugin>/skills/flatpaper-mode/codex-agents/<name>.md`.
 - Panel reviewers, judges, and workers whose skill sets its own agent type pass no `--agent`. These exceptions include `arena`, `interrogate`, `architect`, `swarm`, and `reflect`.
-- Start every Codex brief with `Read <path>/worker.md before anything else.`, just like an Agent kickoff. Here `<path>` is the absolute path to flatpaper-stack's `skills/flatpaper-mode` folder. The model-seats runner adds no preamble.
-- When more than one seat has finished, read all their output files in one Bash call.
+
+The runner resolves brief and agent paths against the caller's directory. You can pass `read-only` and `--agent <path>` in either order. With `--agent`, the runner strips YAML frontmatter and expands `${CLAUDE_PLUGIN_ROOT}` in the agent body using the nearest ancestor containing `.claude-plugin/plugin.json`. The agent body and the verbatim brief are separated by a line containing `---`.
+
+For `brief.md`, the runner writes `brief.prompt.md` and Codex writes `brief.answer.md` beside it. With `--agent reviewer.md`, the files are `brief.reviewer.prompt.md` and `brief.reviewer.answer.md`. Use a separate brief path for each concurrent seat.
+
+Start one Bash command per seat with `run_in_background: true` and the description `Codex: <task>`. End your turn and read the background command's output file when the completion notification arrives. When more than one seat has finished, read all their output files in one Bash call. Call `TaskStop` on the background command to stop the seat.
+
+Codex seats have no Claude Agent options, subagent MCP tools, `SendMessage`, or Claude wake-ups. Use a Claude seat when the task requires those capabilities.
+
+### Logs and exit codes
+
+The runner prints only the final answer on stdout. It prints `seat progress log: <path>` on stderr. For `brief.md`, it appends Codex stdout and stderr to `brief.seat.log`, including with `--agent`. Each run adds these markers.
+
+```text
+[seat] start provider=<id> model=<model> effort=<effort> mode=<read-only|write>
+[seat] end status=<completed|failed> exit=<code>
+```
+
+An unknown provider or invalid runner arguments exit 2. The runner otherwise returns the Codex exit code. Codex also exits 2 for argument errors, which can happen when an outdated Codex CLI rejects a flag.
+
+On a non-zero exit, read the end of the seat log for the cause.
+
+If Codex exits 0 with an empty answer, the runner logs `[seat] empty answer; retrying once` and runs it again. A second empty answer exits 3 and adds `reason=empty-answer` to the end marker. Treat exit 3 as a failed spawn and use the caller's fallback.
+
+### Codex sandbox
+
+The runner selects `workspace-write` by default and `read-only` when requested. On macOS, the read-only sandbox refuses Git and temporary file writes. If a reviewer needs those operations, use write mode with a throwaway detached worktree at the reviewed head as `<cwd>`.
+
+Workspace writes still block network and localhost access unless `~/.codex/config.toml` sets `network_access = true` under `[sandbox_workspace_write]`. Claude Code's sandbox can also restrict outbound hosts. If network checks are blocked, use a Claude reviewer. If the user required Codex, report the blocked checks and leave the review pending. Use a Claude seat for browser checks. Never run a Codex seat with full access.
 
 ## Effort
 
-**Always pass an effort.** For a Claude subagent, set the Agent `effort` (`low`, `medium`, `high`, `xhigh`, or `max`). For a Codex seat, pass the effort per the model-seats plugin's `seat` skill.
+**Always pass an effort.** For a Claude subagent, set the Agent `effort` (`low`, `medium`, `high`, `xhigh`, or `max`). For a Codex seat, pass the role effort to the bundled runner.
 
 Use the role line's effort, or the default's effort when the line has none. Never go below that. Raise it one step, up to `max`, when the user asks or the work is very hard (cross-cutting design, subtle concurrency, a bug that resisted earlier attempts), and say so. On a panel, raise every seat together, so no seat wins just by thinking longer. Change only the effort, and keep the model or agent the role names, so a diverse panel stays diverse. Verification is the exception and stays on the `swarm workers` role's model and effort.
