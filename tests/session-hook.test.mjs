@@ -71,6 +71,26 @@ test("session hook: off silences the compact line too", () => {
   assert.equal(runHook("session hook: off\n", ["compact"]), "");
 });
 
+test("the Codex hook adds Codex routing and model roles without the plugin root environment variable", (t) => {
+  const home = mkdtempSync(join(tmpdir(), "flatpaper-hook-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const out = execFileSync(join(root, "hooks/session-start.sh"), ["codex"], {
+    cwd: home,
+    env: { PATH: process.env.PATH, HOME: home },
+    input: JSON.stringify({ hook_event_name: "SessionStart", source: "compact", cwd: home }),
+    encoding: "utf8",
+  });
+  assert.match(out, /Invoke the `\$flatpaper-stack:flatpaper-mode` skill/);
+  assert.match(out, /User instructions \(AGENTS\.md, direct requests\) take precedence\./);
+  assert.doesNotMatch(out, /`\/?flatpaper-stack:flatpaper-mode`|TaskList/);
+  assert.ok(out.includes(heading));
+  assert.match(out, /^trivial edits: claude\/haiku:medium  \[bundled\]$/m);
+});
+
+test("session hook: off silences the Codex hook too", () => {
+  assert.equal(runHook("session hook: off\n", ["codex"]), "");
+});
+
 test("hooks.json passes compact to the hook only on compaction", () => {
   const entries = JSON.parse(readFileSync(join(root, "hooks/hooks.json"), "utf8")).hooks.SessionStart;
   const commandFor = (source) => entries.find((e) => new RegExp(`^(?:${e.matcher})$`).test(source)).hooks[0].command;

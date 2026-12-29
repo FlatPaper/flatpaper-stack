@@ -5,6 +5,8 @@ description: Configure which models flatpaper-stack uses per role and at what re
 
 # Setup flatpaper-stack
 
+On Codex, read [Run flatpaper-stack in Codex](../flatpaper-mode/references/codex-tools.md) before setup.
+
 Write `~/.claude/flatpaper-stack/models.md`, the user layer read by the resolver per `../flatpaper-mode/references/spawning.md`. With `--repo`, write `<repo root>/.agents/models.md` instead. For `--repo`, find the nearest ancestor with a `.git` file or directory. Stop if there is none. Explain that the repo file is meant to be committed and overrides the user file for that repo only.
 
 ## Value format

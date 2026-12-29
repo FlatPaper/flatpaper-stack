@@ -1,5 +1,11 @@
 # Maintaining flatpaper-stack
 
+## Codex packaging
+
+The Codex marketplace at `.agents/plugins/marketplace.json` points to the repository root. Codex loads the shared `skills/` and its `SessionStart` hook through `.codex-plugin/plugin.json`. Keep the `version` in `.codex-plugin/plugin.json` and `.claude-plugin/plugin.json` in sync.
+
+`hooks/codex-hooks.json` runs `hooks/session-start.sh codex`. Codex adds the command's plain stdout to the session context. The [Codex tool mapping](../skills/flatpaper-mode/references/codex-tools.md) covers tool names, model routing, and the steps that still require Claude Code.
+
 ## Model defaults
 
 Bundled role defaults live in `models.json`. `node scripts/resolve-models.mjs` prints the effective table after user and repository overrides. On startup, resume, clear, and compaction, `hooks/session-start.sh` adds this table to the session context, unless `models.md` sets `session hook: off`.
