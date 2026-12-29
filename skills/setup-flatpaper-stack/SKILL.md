@@ -35,6 +35,8 @@ Never write a value you have not confirmed is available. Omit preset or default 
 
 The default role-to-model mapping is the file shape shown in step 4 below. If `~/.claude/flatpaper-stack/models.md` already exists, read it and treat its `# budget` line, its `session hook` line, and its role values as the current choices. Otherwise start from those defaults. A line whose role is not in step 4, such as `architect runners`, `reflect tooling`, or `pr verifier`, is from a retired role. Drop it.
 
+In Codex, replace each bundled `claude/*:<effort>` entry in the step 4 template with `parent:<effort>` before applying the budget. Keep the effort on each entry, including entries in panel lists. This matches `resolve-models.mjs --codex-parent`.
+
 For `--repo`, run `node <plugin>/scripts/resolve-models.mjs` from your home directory to read the effective user layer over bundled defaults, without repo overrides. Add `--codex-parent` in Codex. Use those role values as the baseline. Read any existing repo file as the current choices. Preserve its `providers:` restriction unless the user changes it.
 
 ### 3. Budget, map, and confirm
@@ -46,7 +48,7 @@ For `--repo`, run `node <plugin>/scripts/resolve-models.mjs` from your home dire
 - `medium — high reasoning`
 - `small — medium reasoning`
 
-**(b) Apply it.** Build the working table from the bundled defaults, or the effective user layer for `--repo`. Apply the preset only if accepted. The preset chooses models. The budget then sets the effort of every line, preset lines included. On a re-run, keep role models the user changed unless they accept the preset for those roles. `unlimited`, `large`, `medium`, and `small` set the effort of every value, panel entries included, to `max`, `xhigh`, `high`, or `medium`. The `hardest tasks` role goes one step higher, up to `max`. If a model does not support that effort, use its highest supported effort below the target. For example, `unlimited` turns `parent:xhigh` into `parent:max`. Cap a named Codex model at its supported effort from step 1. For `codex/default` and `codex/matched`, follow the effort rules in `../flatpaper-mode/references/spawning.md`.
+**(b) Apply it.** Build the working table from the baseline in step 2. Apply the preset only if accepted. The preset chooses models. The budget then sets the effort of every line, preset lines included. On a re-run, keep role models the user changed unless they accept the preset for those roles. `unlimited`, `large`, `medium`, and `small` set the effort of every value, panel entries included, to `max`, `xhigh`, `high`, or `medium`. The `hardest tasks` role goes one step higher, up to `max`. If a model does not support that effort, use its highest supported effort below the target. For example, `unlimited` turns `parent:xhigh` into `parent:max`. Cap a named Codex model at its supported effort from step 1. For `codex/default` and `codex/matched`, follow the effort rules in `../flatpaper-mode/references/spawning.md`.
 
 **(c) Show the roles and confirm.** Show every role with its value as a table. Mark any value whose provider or model was not detected as needing a choice. Also list each line step 2 dropped, and one line per skipped provider. Ask whether to accept as-is or change specific roles, offering the detected models plus `parent` as the options. Use AskUserQuestion, which takes at most four options per question, so offer the most likely models and let "Other" take the rest.
 
@@ -60,7 +62,7 @@ For `--repo`, also ask whether to restrict providers. Offer no restriction or `p
 
 ### 4. Write the file
 
-For the user layer, create `~/.claude/flatpaper-stack/` if needed, then write `models.md` with a `# budget` line holding the chosen label and its target effort, a `session hook` line, and one line per role, using the same role names the skills use. Overwrite the whole file so re-runs stay idempotent. For `--repo`, create `.agents/` if needed and overwrite `.agents/models.md` with only role lines that differ from the effective user layer, plus the optional `providers:` line. Compare whole ordered lists, including efforts and empty values. Omit `session hook` and the budget comment from the repo file. Use the template below for the user file only.
+For the user layer, create `~/.claude/flatpaper-stack/` if needed, then write `models.md` with a `# budget` line holding the chosen label and its target effort, a `session hook` line, and one line per role, using the same role names the skills use. Overwrite the whole file so re-runs stay idempotent. For `--repo`, create `.agents/` if needed and overwrite `.agents/models.md` with only role lines that differ from the effective user layer, plus the optional `providers:` line. Compare whole ordered lists, including efforts and empty values. Omit `session hook` and the budget comment from the repo file. Use the template below for the user file only. Fill it with the confirmed role values from step 3. In Codex, write `claude/*` entries only for roles the user explicitly chose to run as Claude seats, including choices saved on earlier runs.
 
 Shape:
 

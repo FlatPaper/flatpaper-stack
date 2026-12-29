@@ -256,8 +256,11 @@ for (const [mode, model, effort] of [["read-only", "sonnet", "xhigh"], ["write",
       argv: ["-p", "--output-format", "json", "--effort", effort, "--no-session-persistence",
         ...(model === "default" ? [] : ["--model", model]), "--permission-prompts", "none",
         ...(mode === "read-only" ? ["--permission-mode", "plan", "--disallowed-tools", "Edit,Write,NotebookEdit"] :
-          ["--permission-mode", "acceptEdits", "--allowed-tools", "Bash,Read,Edit,Write,Grep,Glob", "--settings",
-            '{"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false}}'])],
+          ["--permission-mode", "acceptEdits", "--allowed-tools", "Bash,Read,Grep,Glob", "--settings",
+            JSON.stringify({
+              sandbox: { enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false },
+              permissions: { blockWritesOutsideWorkingDirectories: true },
+            })])],
       stdin: `# Reviewer\r\nRead ${f.home}/instructions.md.\r\n\n---\n${brief}`,
       cwd: f.cwd,
       env: { CLAUDE_CODE_USE_BEDROCK: "1", FLATPAPER_DELEGATION_GUARD: "off", FLATPAPER_PR_GATE: "off", PWD: f.cwd },

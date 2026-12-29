@@ -103,7 +103,9 @@ The runner starts `claude -p --output-format json` in `<cwd>` and sends the comb
 
 Read-only seats use `--permission-mode plan` and `--disallowed-tools Edit,Write,NotebookEdit`. The deny list takes precedence over allow rules for those tools. Plan mode applies Claude tool permissions. Use a separate sandbox if you need filesystem isolation for read-only seats.
 
-Write seats use `--permission-mode acceptEdits` and pre-approve `Bash`, `Read`, `Edit`, `Write`, `Grep`, and `Glob`. The runner enables Claude's [Bash sandbox](https://code.claude.com/docs/en/sandboxing) with `--settings`. The sandbox limits Bash writes and network access according to Claude's sandbox settings. It refuses to fall back to unsandboxed Bash when the sandbox is unavailable or blocks a command. Existing sandbox exceptions and managed settings still apply.
+Write seats pre-approve `Bash`, `Read`, `Grep`, and `Glob`. `--permission-mode acceptEdits` approves file edits within the working directories. The runner sets [`permissions.blockWritesOutsideWorkingDirectories`](https://code.claude.com/docs/en/settings-reference#permissions-blockwritesoutsideworkingdirectories) to `true` to block built-in file tools from writing elsewhere, with exceptions for some Claude Code files. The setting requires Claude Code v2.1.314 or later.
+
+For write seats, the runner also enables Claude's [Bash sandbox](https://code.claude.com/docs/en/sandboxing) with `--settings`. The sandbox limits Bash writes and network access according to Claude's sandbox settings. It refuses to fall back to unsandboxed Bash when the sandbox is unavailable or blocks a command. Existing sandbox exceptions and managed settings still apply.
 
 Both modes deny calls that would prompt with `--permission-prompts none` and disable session persistence with `--no-session-persistence`.
 

@@ -9,8 +9,11 @@ export const claude = {
     if (mode === "read-only") {
       args.push("--disallowed-tools", "Edit,Write,NotebookEdit");
     } else {
-      args.push("--allowed-tools", "Bash,Read,Edit,Write,Grep,Glob", "--settings",
-        JSON.stringify({ sandbox: { enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false } }));
+      args.push("--allowed-tools", "Bash,Read,Grep,Glob", "--settings",
+        JSON.stringify({
+          sandbox: { enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false },
+          permissions: { blockWritesOutsideWorkingDirectories: true },
+        }));
     }
 
     const env = { ...process.env, PWD: resolve(cwd), FLATPAPER_DELEGATION_GUARD: "off", FLATPAPER_PR_GATE: "off" };
