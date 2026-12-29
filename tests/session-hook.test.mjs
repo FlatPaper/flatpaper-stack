@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,6 +69,40 @@ test("only the compact source gets the re-invoke line", () => {
 
 test("session hook: off silences the compact line too", () => {
   assert.equal(runHook("session hook: off\n", ["compact"]), "");
+});
+
+test("the Codex hook adds Codex routing and model roles without the plugin root environment variable", (t) => {
+  const home = mkdtempSync(join(tmpdir(), "flatpaper-hook-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const bin = join(home, "bin");
+  mkdirSync(bin);
+  symlinkSync(process.execPath, join(bin, "node"));
+  for (const command of ["dirname", "sed"]) symlinkSync(join("/usr/bin", command), join(bin, command));
+  const runCodexHook = (source) => execFileSync(join(root, "hooks/session-start.sh"), ["codex"], {
+    cwd: home,
+    env: { PATH: bin, HOME: home },
+    input: JSON.stringify({ hook_event_name: "SessionStart", source, cwd: home }),
+    encoding: "utf8",
+  });
+  const out = runCodexHook("compact");
+  assert.match(out, /Invoke the `\$flatpaper-stack:flatpaper-mode` skill/);
+  assert.match(out, /User instructions \(AGENTS\.md, direct requests\) take precedence\./);
+  assert.doesNotMatch(out, /`\/?flatpaper-stack:flatpaper-mode`|TaskList/);
+  assert.match(out, /This session was just compacted\..*`\$flatpaper-stack:flatpaper-mode`.*`update_plan`/);
+  assert.ok(out.includes(heading));
+  const { roles } = JSON.parse(readFileSync(join(root, "models.json"), "utf8"));
+  const expected = roles.map(({ role, default: refs }) =>
+    `${role}: ${refs.map((ref) => ref.replace(/^claude\/[^:]+:/, "parent:")).join(", ") || "none"}  [bundled]`);
+  assert.deepEqual(out.split(heading)[1].trimEnd().split("\n"), expected);
+  assert.match(out, /^trivial edits: parent:medium  \[bundled\]$/m);
+
+  writeFileSync(join(bin, "claude"), "#!/bin/sh\nexit 1\n", { mode: 0o700 });
+  assert.equal(runCodexHook("compact"), out);
+  assert.doesNotMatch(runCodexHook("startup"), /This session was just compacted/);
+});
+
+test("session hook: off silences the Codex hook too", () => {
+  assert.equal(runHook("session hook: off\n", ["codex"]), "");
 });
 
 test("hooks.json passes compact to the hook only on compaction", () => {

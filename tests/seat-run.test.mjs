@@ -8,11 +8,11 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as pause } from "node:timers/promises";
 
 const script = fileURLToPath(new URL("../scripts/seat/seat-run.mjs", import.meta.url));
-const usage = "Usage: seat-run.mjs <provider> <cwd> <model|default> <effort> <prompt-file> [read-only] [--agent <path>] (providers: codex)\n";
+const usage = "Usage: seat-run.mjs <provider> <cwd> <model|default> <effort> <prompt-file> [read-only] [--agent <path>] (providers: codex, claude)\n";
 const brief = "Inspect the project.\n";
 const answer = "Final answer.\n";
 
-function fixture(t, { emptyRuns = 0, promptName = "brief draft.md", stderr = "Codex stderr\n" } = {}) {
+function fixture(t, { emptyRuns = 0, promptName = "brief draft.md", stderr = "Codex stderr\n", claudeRuns } = {}) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "flatpaper-seat-")));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const bin = join(home, "bin");
@@ -30,6 +30,21 @@ console.log("Codex stdout");
 writeFileSync(2, ${JSON.stringify(stderr)});
 if (runs >= ${emptyRuns}) writeFileSync(argv[argv.indexOf("-o") + 1], ${JSON.stringify(answer)});
 else if (runs === 0) writeFileSync(argv[argv.indexOf("-o") + 1], " \\n");
+`, { mode: 0o755 });
+  if (claudeRuns) writeFileSync(join(bin, "claude"), `#!/usr/bin/env node
+const { appendFileSync, existsSync, readFileSync, writeFileSync } = require("node:fs");
+const record = ${JSON.stringify(record)};
+const runs = existsSync(record) ? readFileSync(record, "utf8").trim().split("\\n").length : 0;
+const argv = process.argv.slice(2);
+const keys = ["CLAUDECODE", "CLAUDE_PID", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION",
+  "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS", "CLAUDE_CODE_EXECPATH",
+  "CLAUDE_PLUGIN_DATA", "CLAUDE_PLUGIN_ROOT", "CLAUDE_CODE_USE_BEDROCK", "FLATPAPER_DELEGATION_GUARD", "FLATPAPER_PR_GATE", "PWD"];
+const env = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+appendFileSync(record, JSON.stringify({ argv, stdin: readFileSync(0, "utf8"), cwd: process.cwd(), env }) + "\\n");
+const { stdout, code = 0 } = ${JSON.stringify(claudeRuns)}[runs];
+writeFileSync(2, "Claude stderr\\n");
+writeFileSync(1, typeof stdout === "string" ? stdout : JSON.stringify(stdout));
+process.exitCode = code;
 `, { mode: 0o755 });
   const cwd = join(home, "project.with spaces");
   mkdirSync(cwd);
@@ -220,4 +235,90 @@ setInterval(() => {}, 1000);
   child.kill("SIGTERM");
   assert.equal(await closed, 42);
   assert.match(readFileSync(f.log, "utf8"), /\[seat\] end status=failed exit=42\n$/);
+});
+
+for (const [mode, model, effort] of [["read-only", "sonnet", "xhigh"], ["write", "default", "max"]]) {
+  test(`Claude receives the prompt, cwd, and permissions in ${mode} with model ${model}`, (t) => {
+    const response = { is_error: false, result: answer };
+    const f = fixture(t, { claudeRuns: [{ stdout: response }] });
+    Object.assign(f.options.env, {
+      CLAUDECODE: "1", CLAUDE_PID: "123", CLAUDE_CODE_ENTRYPOINT: "sdk",
+      CLAUDE_CODE_SESSION_ID: "parent-session", CLAUDE_CODE_CHILD_SESSION: "1",
+      CLAUDE_CODE_MESSAGING_TOKEN: "test-token", CLAUDE_CODE_USE_BEDROCK: "1",
+      CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS: "1", CLAUDE_CODE_EXECPATH: "/caller/claude",
+      CLAUDE_PLUGIN_DATA: "/caller/plugin-data",
+      FLATPAPER_DELEGATION_GUARD: "on", FLATPAPER_PR_GATE: "on", PWD: f.home,
+    });
+    const result = f.run(["claude", "project.with spaces", model, effort, "brief draft.md", "--agent", "agents/reviewer.md",
+      ...(mode === "read-only" ? ["read-only"] : [])]);
+    assert.deepEqual([result.status, result.stdout, result.stderr], [0, answer, `seat progress log: ${f.log}\n`]);
+    assert.deepEqual(f.calls(), [{
+      argv: ["-p", "--output-format", "json", "--effort", effort, "--no-session-persistence",
+        ...(model === "default" ? [] : ["--model", model]), "--permission-prompts", "none",
+        ...(mode === "read-only" ? ["--permission-mode", "plan", "--disallowed-tools", "Edit,Write,NotebookEdit"] :
+          ["--permission-mode", "acceptEdits", "--allowed-tools", "Bash,Read,Grep,Glob", "--settings",
+            JSON.stringify({
+              sandbox: { enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false },
+              permissions: { blockWritesOutsideWorkingDirectories: true },
+            })])],
+      stdin: `# Reviewer\r\nRead ${f.home}/instructions.md.\r\n\n---\n${brief}`,
+      cwd: f.cwd,
+      env: { CLAUDE_CODE_USE_BEDROCK: "1", FLATPAPER_DELEGATION_GUARD: "off", FLATPAPER_PR_GATE: "off", PWD: f.cwd },
+    }]);
+    const log = readFileSync(f.log, "utf8");
+    assert.ok(log.includes("Claude stderr\n"));
+    assert.ok(log.includes(`${JSON.stringify(response)}\n[seat] end status=completed exit=0\n`));
+  });
+}
+
+for (const expected of [answer, ""]) {
+  test(`Claude retries a blank success once and ${expected ? "returns the answer" : "exits 3 after a second blank success"}`, (t) => {
+    const first = { is_error: false, result: " \n" };
+    const f = fixture(t, { claudeRuns: [{ stdout: first }, { stdout: { is_error: false, result: expected } }] });
+    const result = f.run(["claude", ...f.args.slice(1)]);
+    assert.deepEqual([result.status, result.stdout], [expected ? 0 : 3, expected]);
+    assert.deepEqual(f.calls().map(call => call.stdin), [brief, brief]);
+    const log = readFileSync(f.log, "utf8");
+    assert.ok(log.includes(`${JSON.stringify(first)}\n[seat] empty answer; retrying once\n`));
+    if (!expected) assert.match(log, /\[seat\] end status=failed exit=3 reason=empty-answer\n$/);
+  });
+}
+
+for (const code of [0, 37]) {
+  test(`Claude error envelopes exit 1 without retrying after child exit ${code}`, (t) => {
+    const response = { is_error: true, subtype: "error_during_execution", result: "Provider error" };
+    const f = fixture(t, { claudeRuns: [{ stdout: response, code }] });
+    const result = f.run(["claude", ...f.args.slice(1)]);
+    assert.deepEqual([result.status, result.stdout], [1, ""]);
+    assert.match(result.stderr, /error_during_execution\nProvider error\n/);
+    assert.equal(f.calls().length, 1);
+    const log = readFileSync(f.log, "utf8");
+    assert.ok(log.includes(`${JSON.stringify(response)}\n[seat] end status=failed exit=1\n`));
+  });
+}
+
+for (const [label, stdout, code, expected] of [
+  ["a missing result", { is_error: false }, 0, 1],
+  ["a missing success marker", { result: " " }, 0, 1],
+  ["malformed JSON", "Invalid JSON", 0, 1],
+  ["a nonzero child exit without an envelope", "", 37, 37],
+  ["a blank success with a nonzero child exit", { is_error: false, result: "" }, 37, 37],
+]) {
+  test(`Claude does not retry ${label}`, (t) => {
+    const f = fixture(t, { claudeRuns: [{ stdout, code }] });
+    const result = f.run(["claude", ...f.args.slice(1)]);
+    assert.deepEqual([result.status, result.stdout], [expected, ""]);
+    assert.equal(f.calls().length, 1);
+  });
+}
+
+test("Claude reports an error envelope from the one permitted retry", (t) => {
+  const f = fixture(t, { claudeRuns: [
+    { stdout: { is_error: false, result: "" } },
+    { stdout: { is_error: true, subtype: "error_during_execution", result: "Retry failed" } },
+  ] });
+  const result = f.run(["claude", ...f.args.slice(1)]);
+  assert.deepEqual([result.status, result.stdout], [1, ""]);
+  assert.match(result.stderr, /error_during_execution\nRetry failed\n/);
+  assert.equal(f.calls().length, 2);
 });

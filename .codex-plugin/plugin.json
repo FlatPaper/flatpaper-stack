@@ -1,0 +1,21 @@
+{
+  "name": "flatpaper-stack",
+  "version": "0.13.0",
+  "description": "FlatPaper's agent workflow for checkable goals, verified changes, and a record of decisions. Adapted from poteto's pstack.",
+  "author": {
+    "name": "FlatPaper"
+  },
+  "homepage": "https://github.com/FlatPaper/flatpaper-stack",
+  "repository": "https://github.com/FlatPaper/flatpaper-stack",
+  "license": "MIT",
+  "keywords": ["codex", "skills", "workflow", "code-review"],
+  "skills": "./skills/",
+  "hooks": "./hooks/codex-hooks.json",
+  "interface": {
+    "displayName": "Flatpaper Stack",
+    "shortDescription": "Playbooks for coding, review, and verification",
+    "longDescription": "Use flatpaper-mode to choose a playbook, delegate by model and role, and verify changes before handing them back.",
+    "developerName": "FlatPaper",
+    "category": "Developer Tools"
+  }
+}
