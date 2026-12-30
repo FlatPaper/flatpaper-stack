@@ -22,7 +22,7 @@ Three ideas carry it:
 | [`gh`](https://cli.github.com), logged in | Reading PRs, issues, and history in `why`, `recall`, and PR work | Those steps say they couldn't check GitHub |
 | Codex CLI 0.180.0 or later when Claude Code is the main session | Codex models for roles, including cross-family reviews in `arena`, `interrogate`, `architect`, and `show-me-your-work` | Those seats fall back to Claude or are skipped, and the skill says so |
 | Claude CLI on `PATH` when Codex or Antigravity is the main agent | [Claude seats](skills/flatpaper-mode/references/spawning.md#claude-seats-outside-claude-code) for roles on `claude/*` | Bundled Claude roles run on the chat's model, and your `claude/*` lines are skipped |
-| `bwrap` and `socat` on Linux | Claude seats that may write | Those seats cannot start, and the role falls back |
+| bubblewrap 0.11 or later, `bwrap`, on Linux | Claude seats that may write | Those seats cannot start, and the role falls back |
 | `node` on `PATH` | Model resolution and the bundled seat runner | The session hook omits the model table, and bundled seats cannot start |
 | Node 22.18+ (or 23.6+), Bun 1.1.5+, or Deno 2.0+ | `statechart` and the formal-verification skills | Those skills can't run |
 | [`mise`](https://mise.jdx.dev) | `statechart` installs TLC and Java through it on the first TLA+ run, and Lean when it isn't found, which needs the network | `statechart` can't run in TLA+ mode |

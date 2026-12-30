@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -13,8 +13,8 @@ const usage = "Usage: seat-run.mjs <provider> <cwd> <model|default> <effort> <pr
 const brief = "Inspect the project.\n";
 const answer = "Final answer.\n";
 
-function fixture(t, { emptyRuns = 0, promptName = "brief draft.md", stderr = "Codex stderr\n", claudeRuns } = {}) {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), "flatpaper-seat-")));
+function fixture(t, { emptyRuns = 0, promptName = "brief draft.md", stderr = "Codex stderr\n", claudeRuns, root = tmpdir() } = {}) {
+  const home = realpathSync(mkdtempSync(join(root, "flatpaper-seat-")));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const bin = join(home, "bin");
   mkdirSync(bin);
@@ -241,7 +241,7 @@ setInterval(() => {}, 1000);
 });
 
 for (const [mode, model, effort] of [["read-only", "sonnet", "xhigh"], ["write", "default", "max"]]) {
-  test(`Claude receives the prompt, cwd, and permissions in ${mode} with model ${model}`, (t) => {
+  test(`Claude receives the prompt, cwd, and permissions in ${mode} with model ${model}${mode === "write" ? " outside Linux" : ""}`, (t) => {
     const response = { is_error: false, result: answer };
     const f = fixture(t, { claudeRuns: [{ stdout: response }] });
     Object.assign(f.options.env, {
@@ -252,6 +252,11 @@ for (const [mode, model, effort] of [["read-only", "sonnet", "xhigh"], ["write",
       CLAUDE_PLUGIN_DATA: "/caller/plugin-data",
       FLATPAPER_DELEGATION_GUARD: "on", FLATPAPER_PR_GATE: "on", PWD: f.home,
     });
+    if (mode === "write") {
+      const preload = join(f.home, "darwin.mjs");
+      writeFileSync(preload, 'Object.defineProperty(process, "platform", { value: "darwin" });\n');
+      f.options.env.NODE_OPTIONS = `--import ${preload}`;
+    }
     const result = f.run(["claude", "project.with spaces", model, effort, "brief draft.md", "--agent", "agents/reviewer.md",
       ...(mode === "read-only" ? ["read-only"] : [])]);
     assert.deepEqual([result.status, result.stdout, result.stderr], [0, answer, `seat progress log: ${f.log}\n`]);
@@ -278,7 +283,7 @@ for (const expected of [answer, ""]) {
   test(`Claude retries a blank success once and ${expected ? "returns the answer" : "exits 3 after a second blank success"}`, (t) => {
     const first = { is_error: false, result: " \n" };
     const f = fixture(t, { claudeRuns: [{ stdout: first }, { stdout: { is_error: false, result: expected } }] });
-    const result = f.run(["claude", ...f.args.slice(1)]);
+    const result = f.run(["claude", ...f.args.slice(1), "read-only"]);
     assert.deepEqual([result.status, result.stdout], [expected ? 0 : 3, expected]);
     assert.deepEqual(f.calls().map(call => call.stdin), [brief, brief]);
     const log = readFileSync(f.log, "utf8");
@@ -291,7 +296,7 @@ for (const code of [0, 37]) {
   test(`Claude error envelopes exit 1 without retrying after child exit ${code}`, (t) => {
     const response = { is_error: true, subtype: "error_during_execution", result: "Provider error" };
     const f = fixture(t, { claudeRuns: [{ stdout: response, code }] });
-    const result = f.run(["claude", ...f.args.slice(1)]);
+    const result = f.run(["claude", ...f.args.slice(1), "read-only"]);
     assert.deepEqual([result.status, result.stdout], [1, ""]);
     assert.match(result.stderr, /error_during_execution\nProvider error\n/);
     assert.equal(f.calls().length, 1);
@@ -309,7 +314,7 @@ for (const [label, stdout, code, expected] of [
 ]) {
   test(`Claude does not retry ${label}`, (t) => {
     const f = fixture(t, { claudeRuns: [{ stdout, code }] });
-    const result = f.run(["claude", ...f.args.slice(1)]);
+    const result = f.run(["claude", ...f.args.slice(1), "read-only"]);
     assert.deepEqual([result.status, result.stdout], [expected, ""]);
     assert.equal(f.calls().length, 1);
   });
@@ -320,7 +325,7 @@ test("Claude reports an error envelope from the one permitted retry", (t) => {
     { stdout: { is_error: false, result: "" } },
     { stdout: { is_error: true, subtype: "error_during_execution", result: "Retry failed" } },
   ] });
-  const result = f.run(["claude", ...f.args.slice(1)]);
+  const result = f.run(["claude", ...f.args.slice(1), "read-only"]);
   assert.deepEqual([result.status, result.stdout], [1, ""]);
   assert.match(result.stderr, /error_during_execution\nRetry failed\n/);
   assert.equal(f.calls().length, 2);
@@ -330,8 +335,19 @@ const success = { status: "SUCCESS", response: answer, denied_actions: null };
 const wallMissing = spawnSync("bwrap", ["--ro-bind", "/", "/", "--overlay-src", "/etc", "--tmp-overlay", "/etc", "true"], { encoding: "utf8" });
 const walled = { skip: wallMissing.status !== 0 && `bubblewrap 0.11 cannot start here: ${wallMissing.error?.message ?? wallMissing.stderr}`, timeout: 20000 };
 
+// The wall replaces /tmp, so only a home outside it shows whether the rest of the host is read-only.
+function walledFixture(t) {
+  const f = fixture(t, { root: "/var/tmp" });
+  mkdirSync(join(f.home, "briefs"));
+  renameSync(f.prompt, join(f.home, "briefs/brief draft.md"));
+  f.prompt = f.args[4] = join(f.home, "briefs/brief draft.md");
+  f.stem = f.prompt.slice(0, -".md".length);
+  f.log = `${f.stem}.seat.log`;
+  return f;
+}
+
 function agyFixture(t, runs) {
-  const f = fixture(t);
+  const f = walledFixture(t);
   const bin = join(f.home, "bin");
   for (const command of ["bwrap", "git"]) {
     const { stdout } = spawnSync("/bin/sh", ["-c", `command -v ${command}`], { encoding: "utf8" });
@@ -433,6 +449,7 @@ for (const [mode, model] of [["write", "gemini-test"], ["read-only", "default"]]
     assert.deepEqual([result.status, result.stdout], [0, answer], result.stderr);
     const [{ wrote, reached }] = f.calls();
     assert.ok(wrote.includes(join(state, "new")) && wrote.includes("/tmp/flatpaper-agy-escaped"), "agy needs private state and temp folders");
+    assert.ok(!wrote.includes(join(f.home, "sibling/new")), "the host outside the workspace is read-only");
     const created = mode === "write" ? { [join(f.cwd, "new")]: "escaped" } : {};
     assert.deepEqual([snapshot(f.home), snapshot(elsewhere)], [{ ...before[0], ...created }, before[1]]);
     assert.deepEqual([existsSync(plugin), existsSync("/tmp/flatpaper-agy-escaped")], [false, false]);
@@ -523,6 +540,363 @@ test("agy refuses to write to a workspace that overlaps its own configuration", 
   }
   assert.deepEqual(f.calls(), []);
 });
+
+const hour = 3_600_000;
+const login = (name, expiresIn) => JSON.stringify({ claudeAiOauth: {
+  accessToken: `access-${name}`, refreshToken: `refresh-${name}`, expiresAt: Date.now() + expiresIn } });
+const reversed = text => [...text].reverse().join("");
+
+function claudeFixture(t, runs, { credentials = login("old", hour), renewedCredentials } = {}) {
+  const f = walledFixture(t);
+  const bin = join(f.home, "bin");
+  for (const command of ["bwrap", "git"]) {
+    const { stdout } = spawnSync("/bin/sh", ["-c", `command -v ${command}`], { encoding: "utf8" });
+    if (stdout) writeFileSync(join(bin, command), `#!/bin/sh
+${command === "bwrap" ? `[ -w ${JSON.stringify(f.home)} ] && printf '%s\\n' "$*" >> ${JSON.stringify(join(f.home, "bwrap.argv"))}` : ""}
+exec ${stdout.trim()} "$@"
+`, { mode: 0o755 });
+  }
+  const config = join(f.home, ".claude");
+  mkdirSync(config);
+  mkdirSync(join(f.home, ".cache"));
+  writeFileSync(join(f.home, ".claude.json"), "original");
+  const file = join(config, ".credentials.json");
+  if (credentials) writeFileSync(file, credentials);
+  const renewals = join(f.home, "renewals.jsonl");
+  writeFileSync(join(bin, "claude"), `#!/usr/bin/env node
+const { appendFileSync, existsSync, readFileSync, renameSync, writeFileSync } = require("node:fs");
+const argv = process.argv.slice(2);
+const token = process.env.CLAUDE_CODE_OAUTH_TOKEN;
+if (argv.includes("--safe-mode")) {
+  appendFileSync(${JSON.stringify(renewals)}, JSON.stringify({ argv, cwd: process.cwd(), token: token ?? null }) + "\\n");
+  const renewedCredentials = ${JSON.stringify(renewedCredentials ?? null)};
+  if (renewedCredentials) { writeFileSync(${JSON.stringify(`${file}.new`)}, renewedCredentials); renameSync(${JSON.stringify(`${file}.new`)}, ${JSON.stringify(file)}); }
+  process.exit(0);
+}
+const runs = existsSync(${JSON.stringify(f.log)}) ? readFileSync(${JSON.stringify(f.log)}, "utf8").split("\\n").filter(line => line.startsWith("call ")).length : 0;
+const { stdout, writes = [], reads = [], waitForHost } = ${JSON.stringify(runs)}[runs];
+const attempt = action => { try { return action(); } catch (error) { return error.code; } };
+(async () => {
+  if (waitForHost) {
+    writeFileSync("ready", "");
+    while (!existsSync("go")) await new Promise(done => setTimeout(done, 10));
+  }
+  writeFileSync(2, "call " + JSON.stringify({ argv, stdin: readFileSync(0, "utf8"), cwd: process.cwd(),
+    token: token === undefined ? null : [...token].reverse().join(""), refreshEnv: process.env.CLAUDE_CODE_OAUTH_REFRESH_TOKEN ?? null,
+    wrote: writes.filter(path => attempt(() => (appendFileSync(path, "escaped"), true)) === true),
+    read: reads.map(path => attempt(() => readFileSync(path, "utf8"))) }) + "\\n");
+  writeFileSync(1, JSON.stringify(stdout));
+})();
+`, { mode: 0o755 });
+  f.args[0] = "claude";
+  for (const key of Object.keys(f.options.env)) if (/^(ANTHROPIC_|CLAUDE_)/.test(key)) delete f.options.env[key];
+  const lines = path => existsSync(path) ? readFileSync(path, "utf8").split("\n").filter(Boolean) : [];
+  f.calls = () => lines(f.log).filter(line => line.startsWith("call ")).map(line => JSON.parse(line.slice(5)));
+  f.renewals = () => lines(renewals).map(line => JSON.parse(line));
+  return Object.assign(f, { config, file });
+}
+
+const claudeSuccess = { is_error: false, result: answer };
+
+function assertNoTokens(f, result) {
+  const visible = [result.stdout, result.stderr, ...[join(f.home, "bwrap.argv"), f.log, `${f.stem}.prompt.md`]
+    .filter(existsSync).map(path => readFileSync(path, "utf8")), JSON.stringify(f.calls().map(call => call.argv))];
+  assert.doesNotMatch(visible.join("\n"), /(access|refresh)-(old|new|other)/);
+}
+
+test("a writing Claude seat changes its project and nothing else", walled, (t) => {
+  const run = { stdout: claudeSuccess };
+  const f = claudeFixture(t, [run]);
+  git(f.cwd, "init", "-q");
+  mkdirSync(join(f.home, "sibling"));
+  run.writes = [
+    ...["new", ".git/config", ".git/hooks/post-checkout"].map(name => join(f.cwd, name)),
+    ...["sibling/new", ".bashrc", ".claude.json", ".claude/settings.json", ".claude/new", ".cache/new"].map(name => join(f.home, name)),
+  ];
+  const fake = join(f.home, "bin/claude");
+  writeFileSync(fake, readFileSync(fake, "utf8").replace(JSON.stringify([{ stdout: claudeSuccess }]), JSON.stringify([run])));
+  f.options.env.CLAUDE_CODE_OAUTH_REFRESH_TOKEN = "refresh-other";
+  const before = snapshot(f.home);
+
+  const result = f.run(["claude", f.cwd, "sonnet", "low", f.prompt]);
+  assert.deepEqual([result.status, result.stdout], [0, answer], result.stderr);
+  const [{ argv, stdin, cwd, refreshEnv, wrote }] = f.calls();
+  assert.deepEqual([cwd, refreshEnv], [f.cwd, null]);
+  assert.ok(stdin.startsWith("`.git` is read-only, so leave your changes uncommitted.\n\n") && stdin.endsWith(brief), stdin);
+  assert.deepEqual(JSON.parse(argv.at(-1)), { permissions: { blockWritesOutsideWorkingDirectories: true } });
+  assert.ok(wrote.includes(join(f.config, "new")), "claude needs a private state folder");
+  assert.ok(!wrote.includes(join(f.home, "sibling/new")), "the host outside the workspace is read-only");
+  const after = snapshot(f.home);
+  delete after[join(f.home, "bwrap.argv")];
+  assert.deepEqual(after, { ...before, [join(f.cwd, "new")]: "escaped" });
+});
+
+for (const [label, expiresIn, renewedCredentials, renewals, token] of [
+  ["passes a current access token without renewing", hour, undefined, 0, "access-old"],
+  ["renews an expired login first", -hour, login("new", hour), 1, "access-new"],
+  ["renews a login that is about to expire", 5 * 60_000, login("new", hour), 1, "access-new"],
+  ["uses a still-valid token that was not renewed", 8 * 60_000, undefined, 1, "access-old"],
+]) {
+  test(`a writing Claude seat ${label}`, walled, (t) => {
+    const f = claudeFixture(t, [{ stdout: claudeSuccess }], { credentials: login("old", expiresIn), renewedCredentials });
+    f.options.env.FLATPAPER_DELEGATION_GUARD = "on";
+    const result = f.run();
+    assert.deepEqual([result.status, result.stdout], [0, answer], result.stderr);
+    assert.equal(f.calls()[0].token, reversed(token));
+    assert.equal(f.renewals().length, renewals);
+    for (const { argv, cwd, token: passed } of f.renewals()) {
+      assert.deepEqual(argv, ["-p", "--safe-mode", "--tools", "", "--setting-sources", "user", "--strict-mcp-config",
+        "--no-session-persistence", "--model", "haiku"]);
+      assert.ok(!cwd.startsWith(f.cwd) && !existsSync(cwd), cwd);
+      assert.equal(passed, null);
+    }
+    assertNoTokens(f, result);
+  });
+}
+
+test("a writing Claude seat whose expired login cannot be renewed runs without a token and says how to sign in", walled, (t) => {
+  const run = { stdout: { is_error: true, result: "Not logged in" } };
+  const f = claudeFixture(t, [run], { credentials: login("old", -hour) });
+  run.reads = [f.file];
+  const fake = join(f.home, "bin/claude");
+  writeFileSync(fake, readFileSync(fake, "utf8").replace(JSON.stringify([{ stdout: run.stdout }]), JSON.stringify([run])));
+  const result = f.run();
+  assert.deepEqual([result.status, result.stdout], [1, ""]);
+  assert.match(result.stderr, /hint: .*run `claude` once and sign in\n/);
+  assert.match(result.stderr, /Not logged in/);
+  const [{ token, read }] = f.calls();
+  assert.deepEqual([token, read, f.renewals().length], [null, [""], 1]);
+  assertNoTokens(f, result);
+});
+
+for (const custom of [false, true]) {
+  test(`a writing Claude seat cannot read a refresh token, even after the host replaces the file (CLAUDE_CONFIG_DIR: ${custom})`, walled, async (t) => {
+    const run = { stdout: claudeSuccess, waitForHost: true };
+    const f = claudeFixture(t, [run]);
+    const other = join(f.home, "other-config");
+    const files = [f.file, ...(custom ? [join(other, ".credentials.json")] : [])];
+    if (custom) {
+      mkdirSync(other);
+      writeFileSync(files[1], login("other", hour));
+      f.options.env.CLAUDE_CONFIG_DIR = other;
+    }
+    const anthropic = join(f.home, ".config/anthropic");
+    files.push(writeProfile(anthropic));
+    if (custom) {
+      renameSync(join(anthropic, "credentials"), join(f.home, "kept-elsewhere"));
+      symlinkSync(join(f.home, "kept-elsewhere"), join(anthropic, "credentials"));
+      f.options.env.ANTHROPIC_CONFIG_DIR = join(f.home, "moved");
+      files.push(writeProfile(join(f.home, "moved"), { name: "work" }));
+      writeFileSync(join(f.home, "moved/active_config"), "work\n");
+    }
+    run.reads = files;
+    const fake = join(f.home, "bin/claude");
+    writeFileSync(fake, readFileSync(fake, "utf8").replace(JSON.stringify([{ stdout: claudeSuccess, waitForHost: true }]), JSON.stringify([run])));
+
+    const child = spawn(process.execPath, [script, ...f.args], { ...f.options, timeout: undefined });
+    t.after(() => child.kill("SIGKILL"));
+    child.stdout.resume();
+    child.stderr.resume();
+    const closed = new Promise(resolve => child.once("close", resolve));
+    for (let tries = 0; !existsSync(join(f.cwd, "ready")); tries++) {
+      assert.ok(tries < 500, "claude did not start");
+      await pause(10);
+    }
+    for (const file of files) {
+      writeFileSync(`${file}.new`, login("new", hour));
+      renameSync(`${file}.new`, file);
+    }
+    writeFileSync(join(f.cwd, "go"), "");
+    assert.equal(await closed, 0);
+    const [{ read, token }] = f.calls();
+    assert.deepEqual(read, files.map(() => ""));
+    assert.equal(token, reversed(custom ? "access-other" : "access-old"));
+  });
+}
+
+function writeProfile(root, { name = "default", type = "user_oauth", refresh = "refresh-other", path } = {}) {
+  const file = path ?? join(root, "credentials", `${name}.json`);
+  mkdirSync(join(root, "configs"), { recursive: true });
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(join(root, "configs", `${name}.json`), JSON.stringify({ authentication: { type, ...(path && { credentials_path: path }) } }));
+  writeFileSync(file, JSON.stringify({ access_token: "access-other", ...(refresh && { refresh_token: refresh }) }));
+  return file;
+}
+
+const anthropicFolder = f => join(f.home, ".config/anthropic");
+
+test("a writing Claude seat does not start when ANTHROPIC_PROFILE names a Console profile", walled, (t) => {
+  const f = claudeFixture(t, [{ stdout: claudeSuccess }]);
+  writeProfile(anthropicFolder(f), { name: "work" });
+  f.options.env.ANTHROPIC_PROFILE = "work";
+  const result = f.run();
+  assert.deepEqual([result.status, result.stdout], [1, ""]);
+  assert.match(result.stderr, /cannot sign in with the Anthropic profile "work".*run `claude auth login`\n/);
+  assert.deepEqual(f.calls(), []);
+  assertNoTokens(f, result);
+});
+
+for (const [label, credentials, set] of [
+  ["a Console sign-in is the only stored login", null, f => writeProfile(anthropicFolder(f))],
+  ["the claude.ai login cannot be renewed beside a Console profile", login("old", -hour), f => writeProfile(anthropicFolder(f))],
+  ["the active profile of a moved config folder is a Console sign-in", null, f => {
+    const moved = join(f.home, "moved");
+    const file = writeProfile(moved, { name: "work" });
+    writeFileSync(join(moved, "active_config"), "work\n");
+    f.options.env.ANTHROPIC_CONFIG_DIR = moved;
+    return file;
+  }],
+]) {
+  test(`a writing Claude seat starts without a token and hints once when ${label}`, walled, (t) => {
+    const run = { stdout: claudeSuccess };
+    const f = claudeFixture(t, [run], { credentials });
+    run.reads = [set(f)];
+    const fake = join(f.home, "bin/claude");
+    writeFileSync(fake, readFileSync(fake, "utf8").replace(JSON.stringify([{ stdout: claudeSuccess }]), JSON.stringify([run])));
+    const result = f.run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.stderr.match(/^hint: .*/gm)?.length, 1, result.stderr);
+    assert.match(result.stderr, /hint: .*Anthropic profile "(work|default)" is hidden.*run `claude auth login`\n/);
+    const [{ token, read }] = f.calls();
+    assert.deepEqual([token, read], [null, [""]]);
+    assertNoTokens(f, result);
+  });
+}
+
+for (const [label, set, hidden] of [
+  ["ANTHROPIC_API_KEY beside a Console profile", f => {
+    f.options.env.ANTHROPIC_API_KEY = "made-up-key";
+    return writeProfile(anthropicFolder(f));
+  }, true],
+  ["federation variables beside a Console profile", f => {
+    Object.assign(f.options.env, { ANTHROPIC_FEDERATION_RULE_ID: "fdrl_made_up", ANTHROPIC_ORGANIZATION_ID: "made-up" });
+    return writeProfile(anthropicFolder(f));
+  }, true],
+  ["an active federation profile", f => writeProfile(anthropicFolder(f), { type: "oidc_federation", refresh: null }), false],
+]) {
+  test(`a writing Claude seat with ${label} passes no claude.ai token`, walled, (t) => {
+    const run = { stdout: claudeSuccess };
+    const f = claudeFixture(t, [run], { credentials: login("old", -hour) });
+    run.reads = [set(f)];
+    const fake = join(f.home, "bin/claude");
+    writeFileSync(fake, readFileSync(fake, "utf8").replace(JSON.stringify([{ stdout: claudeSuccess }]), JSON.stringify([run])));
+    const result = f.run();
+    assert.equal(result.status, 0, result.stderr);
+    const [{ token, read: [content] }] = f.calls();
+    assert.deepEqual([token, f.renewals(), content === ""], [null, [], hidden]);
+  });
+}
+
+test("a writing Claude seat refuses a profile credentials file it cannot hide, and a workspace that holds profiles", walled, (t) => {
+  const f = claudeFixture(t, [{ stdout: claudeSuccess }]);
+  writeProfile(anthropicFolder(f), { path: join(f.home, "elsewhere/token.json") });
+  const outside = f.run();
+  assert.equal(outside.status, 1);
+  assert.match(outside.stderr, /cannot hide .*token\.json from the seat/);
+  const overlap = f.run(["claude", anthropicFolder(f), "default", "low", f.prompt]);
+  assert.equal(overlap.status, 1);
+  assert.match(overlap.stderr, /cannot write to a workspace that overlaps/);
+  assertNoTokens(f, outside);
+  assert.deepEqual(f.calls(), []);
+});
+
+test("a writing Claude seat leaves an API key in charge and still hides the login", walled, (t) => {
+  const run = { stdout: claudeSuccess };
+  const f = claudeFixture(t, [run], { credentials: login("old", -hour) });
+  run.reads = [f.file];
+  const fake = join(f.home, "bin/claude");
+  writeFileSync(fake, readFileSync(fake, "utf8").replace(JSON.stringify([{ stdout: claudeSuccess }]), JSON.stringify([run])));
+  f.options.env.ANTHROPIC_API_KEY = "made-up-key";
+  const result = f.run();
+  assert.equal(result.status, 0, result.stderr);
+  const [{ token, read }] = f.calls();
+  assert.deepEqual([token, read, f.renewals()], [null, [""], []]);
+});
+
+test("a writing Claude seat without a stored login changes nothing about signing in", walled, (t) => {
+  const f = claudeFixture(t, [{ stdout: claudeSuccess }], { credentials: null });
+  const result = f.run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual([f.calls()[0].token, f.renewals(), existsSync(f.file)], [null, [], false]);
+});
+
+test("a writing Claude seat cannot read a credentials file that holds only MCP logins", walled, (t) => {
+  const run = { stdout: claudeSuccess };
+  const f = claudeFixture(t, [run], { credentials: JSON.stringify({ mcpOAuth: { server: { refreshToken: "refresh-other" } } }) });
+  run.reads = [f.file];
+  const fake = join(f.home, "bin/claude");
+  writeFileSync(fake, readFileSync(fake, "utf8").replace(JSON.stringify([{ stdout: claudeSuccess }]), JSON.stringify([run])));
+  const result = f.run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(f.calls()[0].read, [""]);
+});
+
+test("a writing Claude seat retries a blank answer inside the wall", walled, (t) => {
+  const f = claudeFixture(t, [{ stdout: { ...claudeSuccess, result: "" } }, { stdout: claudeSuccess }]);
+  const result = f.run();
+  assert.deepEqual([result.status, result.stdout], [0, answer], result.stderr);
+  const [first, retry] = f.calls();
+  assert.deepEqual([retry.stdin, retry.token], [first.stdin, first.token]);
+});
+
+test("a writing Claude seat refuses a workspace that overlaps its config, or a login it cannot hide", walled, (t) => {
+  const f = claudeFixture(t, [{ stdout: claudeSuccess }]);
+  const overlap = f.run(["claude", f.home, "default", "low", f.prompt]);
+  assert.equal(overlap.status, 1);
+  assert.match(overlap.stderr, /a Claude seat that may write cannot write to a workspace that overlaps/);
+
+  writeFileSync(join(f.home, "elsewhere.json"), login("old", hour));
+  rmSync(f.file);
+  symlinkSync(join(f.home, "elsewhere.json"), f.file);
+  const linked = f.run();
+  assert.equal(linked.status, 1);
+  assert.match(linked.stderr, /because it links out of the folders the wall copies/);
+
+  rmSync(f.file);
+  writeFileSync(f.file, "refresh-old is not JSON");
+  const broken = f.run();
+  assert.equal(broken.status, 1);
+  assert.match(broken.stderr, /cannot read the Claude login in/);
+  assertNoTokens(f, broken);
+  assert.deepEqual(f.calls(), []);
+});
+
+test("a writing Claude seat refuses a workspace that overlaps CLAUDE_CONFIG_DIR", walled, (t) => {
+  const f = claudeFixture(t, [{ stdout: claudeSuccess }]);
+  const custom = join(f.home, "other-config");
+  mkdirSync(join(custom, "projects"), { recursive: true });
+  f.options.env.CLAUDE_CONFIG_DIR = custom;
+  const result = f.run(["claude", join(custom, "projects"), "default", "low", f.prompt]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /cannot write to a workspace that overlaps/);
+  assert.deepEqual(f.calls(), []);
+});
+
+for (const provider of ["BEDROCK", "VERTEX", "ANTHROPIC_GOOGLE_CLOUD"]) {
+  test(`a writing Claude seat on ${provider} leaves the claude.ai login alone`, walled, (t) => {
+    const f = claudeFixture(t, [{ stdout: claudeSuccess }], { credentials: login("old", -hour) });
+    f.options.env[`CLAUDE_CODE_USE_${provider}`] = "1";
+    const result = f.run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual([f.calls()[0].token, f.renewals()], [null, []]);
+  });
+}
+
+for (const [label, bwrap, expected] of [
+  ["is missing", undefined, /a Claude seat that may write needs the Claude CLI \(claude\) inside bubblewrap 0\.11 or later, on Linux only: bwrap is not on PATH\n/],
+  ["cannot start", "echo 'bwrap: No permissions to create a new namespace' >&2; exit 1", /No permissions to create a new namespace\n/],
+]) {
+  test(`a writing Claude seat does not run or renew when bubblewrap ${label}`, (t) => {
+    const f = claudeFixture(t, [{ stdout: claudeSuccess }], { credentials: login("old", -hour) });
+    const path = join(f.home, "bin/bwrap");
+    rmSync(path, { force: true });
+    if (bwrap) writeFileSync(path, `#!/bin/sh\n${bwrap}\n`, { mode: 0o755 });
+    const result = f.run();
+    assert.deepEqual([result.status, result.stdout], [1, ""]);
+    assert.match(result.stderr, expected);
+    assert.deepEqual([f.calls(), f.renewals()], [[], []]);
+  });
+}
 
 for (const [label, bwrap, expected] of [
   ["is missing", undefined, /inside bubblewrap 0\.11 or later, on Linux only: bwrap is not on PATH\n/],

@@ -36,7 +36,7 @@ A seat cannot start when its tool is not installed or not signed in, refuses the
 
 For a role that lists models in order of preference, try the next entry that its rule allows. Otherwise use `parent`, with `Model override: <reason>` where the guard needs it. On a panel, replace only the entry that failed. If `parent` is what failed, do not retry it. Report that the role did not run. Tell the user which role fell back and why. Where a skill says to skip the seat, skip it. A seat that failed for another reason did not do its work, so say that and do not count it.
 
-On Linux, a Claude seat that may write needs `bwrap` and `socat` on `PATH`, and it exits 1 without them. Read-only Claude seats do not need them.
+On Linux, a Claude seat that may write needs bubblewrap 0.11 or later, `bwrap`, on `PATH`, and it exits 1 without it. Read-only Claude seats do not need it.
 
 ## Where main agents differ
 
@@ -114,7 +114,7 @@ If the child exits 0 with an empty answer, the runner logs `[seat] empty answer;
 
 The runner selects `workspace-write` by default and `read-only` when requested. On macOS, the read-only sandbox refuses Git and temporary file writes. If a reviewer needs those operations, use write mode with a throwaway detached worktree at the reviewed head as `<cwd>`.
 
-Workspace writes still block network and localhost access unless `~/.codex/config.toml` sets `network_access = true` under `[sandbox_workspace_write]`. Claude Code's sandbox can also restrict outbound hosts. If network checks are blocked, use a Claude reviewer. If the user required Codex, report the blocked checks and leave the review pending. In Claude Code, use an Agent call for browser checks. Never run a Codex seat with full access.
+Workspace writes still block network and localhost access unless `~/.codex/config.toml` sets `network_access = true` under `[sandbox_workspace_write]`. On macOS, Claude Code's sandbox can also restrict outbound hosts. If network checks are blocked, use a Claude reviewer. If the user required Codex, report the blocked checks and leave the review pending. In Claude Code, use an Agent call for browser checks. Never run a Codex seat with full access.
 
 ### Claude seats outside Claude Code
 
@@ -132,11 +132,34 @@ Read-only seats use `--permission-mode plan` and `--disallowed-tools Edit,Write,
 
 Write seats pre-approve `Bash`, `Read`, `Grep`, and `Glob`. `--permission-mode acceptEdits` approves file edits within the working directories. The runner sets [`permissions.blockWritesOutsideWorkingDirectories`](https://code.claude.com/docs/en/settings-reference#permissions-blockwritesoutsideworkingdirectories) to `true` to block built-in file tools from writing elsewhere, with exceptions for some Claude Code files. The setting requires Claude Code v2.1.314 or later.
 
-For write seats, the runner also enables Claude's [Bash sandbox](https://code.claude.com/docs/en/sandboxing) with `--settings`. The sandbox limits Bash writes and network access according to Claude's sandbox settings. It refuses to fall back to unsandboxed Bash when the sandbox is unavailable or blocks a command. Existing sandbox exceptions and managed settings still apply.
+On Linux, write seats run inside the [Claude wall](#claude-wall). On other platforms, the runner enables Claude's [Bash sandbox](https://code.claude.com/docs/en/sandboxing) with `--settings`. That sandbox limits Bash writes and network access according to Claude's sandbox settings. It refuses to fall back to unsandboxed Bash when the sandbox is unavailable or blocks a command. Existing sandbox exceptions and managed settings still apply.
 
 Both modes deny calls that would prompt with `--permission-prompts none` and disable session persistence with `--no-session-persistence`.
 
 The runner disables the delegation guard and PR gate in each Codex or Claude child by setting `FLATPAPER_DELEGATION_GUARD=off` and `FLATPAPER_PR_GATE=off`. The parent keeps its settings.
+
+### Claude wall
+
+On Linux, the runner starts the whole `claude` process of a write seat inside bubblewrap, hooks and subagents included. It leaves Claude's own sandbox settings out, so the seat needs no `socat`. A `sandbox` setting of your own still applies. The wall follows the [Antigravity sandbox](#antigravity-sandbox) table and limits, with these differences.
+
+- The private copies are the Claude config folder (`~/.claude`, and `CLAUDE_CONFIG_DIR` when set), the [Anthropic config folder](https://platform.claude.com/docs/en/manage-claude/wif-reference#configuration-directory) (`~/.config/anthropic`, and `ANTHROPIC_CONFIG_DIR` when set), and `~/.cache`. `~/.claude.json` is read-only.
+- The runner refuses a write seat whose `<cwd>` overlaps a config folder.
+- The seat leaves its changes uncommitted, and Bash in the seat has network access.
+- `.claude/settings.json`, hooks, and scripts that the seat adds to `<cwd>` can run later outside the wall. Review every new file first.
+
+A refresh token works once, so a renewal inside a private copy could sign you out. The seat never holds one.
+
+- `.credentials.json` reads as empty inside the seat, MCP server logins included. So does every Anthropic profile credentials file that holds a refresh token.
+- The runner refuses a write seat when `ANTHROPIC_PROFILE` names such a profile. A Claude Console sign-in without an API key is stored this way. Set `ANTHROPIC_API_KEY`, or unset `ANTHROPIC_PROFILE` and run `claude auth login`.
+- Without `ANTHROPIC_PROFILE`, a seat that would fall back to such a profile starts without a token, and the runner prints a hint. Claude may sign in another way, such as `apiKeyHelper`, a saved API key, or Bedrock in settings. If it cannot, set `ANTHROPIC_API_KEY` or run `claude auth login`.
+- Claude apps gateway logins appear to be stored in `.credentials.json` too, so such a seat starts signed out.
+- The runner also refuses a write seat when it cannot hide one of these files, because the file sits outside the private copies.
+- With a claude.ai login, the runner passes only the access token, as `CLAUDE_CODE_OAUTH_TOKEN`. Commands and hooks in the seat can read it.
+- The runner passes no token when a cloud provider, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`, the federation variables, or an active federation profile selects the credential. See [authentication precedence](https://code.claude.com/docs/en/authentication#authentication-precedence).
+- When the access token expires within 10 minutes, the runner first runs one small `claude -p` request outside the wall, with no tools and no customizations, so Claude Code can renew it. If the token is still expired, the runner prints a hint and starts the seat without a token. Claude reports whether it can sign in another way.
+- A seat cannot renew its token. A seat that runs past the expiry time fails.
+
+The runner reads these choices from its environment and the profile files. It does not read `apiKeyHelper` or the `env` block in settings files.
 
 ### Antigravity sandbox
 

@@ -22,7 +22,7 @@ Antigravity, Claude Code, and Codex share one role table and one settings file, 
 
 - A role set to `parent` runs as an Antigravity subagent on your chat's model.
 - A role set to a `claude`, `codex`, or `gemini` model runs as a seat, which is one run of that command-line tool. Antigravity asks you to approve each launch, and the seat spends that account's quota.
-- Some roles default to Claude. Install `claude` and sign in, or those roles run on your chat's model. On Linux, a Claude seat that may write also needs `bwrap` and `socat`.
+- Some roles default to Claude. Install `claude` and sign in, or those roles run on your chat's model. On Linux, a Claude seat that may write also needs bubblewrap 0.11 or later, `bwrap`.
 - A repository's `.agents/models.md` applies too.
 - Ask "use the setup-flatpaper-stack skill" to change a role. The change applies to all three.
 
