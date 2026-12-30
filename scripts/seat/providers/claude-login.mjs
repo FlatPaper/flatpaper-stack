@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
+import { inside } from "./wall.mjs";
 
 // A refresh token works once. A renewal inside the wall would be thrown away and could sign the user out,
 // so the walled process gets the access token only, and any renewal happens out here first.
@@ -39,14 +40,17 @@ function renew(env) {
   }
 }
 
-/** @param {string[]} folders Claude config folders @returns {string[]} the credentials files that hold a refresh token */
+/** The cover over a file holds only inside an overlay. A host rename would lift it anywhere else. */
+export function assertCoverable(files, overlays) {
+  const copied = overlays.filter(path => existsSync(path)).map(path => realpathSync(path));
+  for (const file of files) {
+    if (!copied.some(folder => inside(realpathSync(file), folder))) throw new Error(`cannot hide ${file} from the seat because it links out of the folders the wall copies`);
+  }
+}
+
+/** @param {string[]} folders Claude config folders @returns {string[]} their credentials files, which hold claude.ai and MCP logins */
 export function loginFiles(folders) {
-  return folders.map(folder => join(folder, ".credentials.json")).filter(file => {
-    if (!readLogin(file)) return false;
-    // The cover over a file holds only inside an overlay. A host rename would lift it anywhere else.
-    if (dirname(realpathSync(file)) !== realpathSync(dirname(file))) throw new Error(`cannot hide ${file} from the seat because it links out of its folder`);
-    return true;
-  });
+  return folders.map(folder => join(folder, ".credentials.json")).filter(file => existsSync(file));
 }
 
 /**
@@ -62,6 +66,8 @@ export function accessToken(folder, env) {
     renew(env);
     login = readLogin(file);
   }
-  if (!login?.accessToken || login.expiresAt <= Date.now()) throw new Error(`the Claude sign-in has expired and could not be renewed; ${SIGN_IN}`);
-  return login.accessToken;
+  if (login?.accessToken && login.expiresAt > Date.now()) return login.accessToken;
+  // The seat may still sign in another way that only Claude can see, such as `apiKeyHelper`.
+  console.error(`hint: the claude.ai login has expired and could not be renewed; if the seat cannot sign in, ${SIGN_IN}`);
+  return undefined;
 }

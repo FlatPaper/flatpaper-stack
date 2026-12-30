@@ -656,12 +656,18 @@ for (const [label, expiresIn, renewal, renewals, token] of [
   });
 }
 
-test("a writing Claude seat does not start when an expired login cannot be renewed", walled, (t) => {
-  const f = claudeFixture(t, [{ stdout: claudeSuccess }], { credentials: login("old", -hour) });
+test("a writing Claude seat whose expired login cannot be renewed runs without a token and says how to sign in", walled, (t) => {
+  const run = { stdout: { is_error: true, result: "Not logged in" } };
+  const f = claudeFixture(t, [run], { credentials: login("old", -hour) });
+  run.reads = [f.file];
+  const fake = join(f.home, "bin/claude");
+  writeFileSync(fake, readFileSync(fake, "utf8").replace(JSON.stringify([{ stdout: run.stdout }]), JSON.stringify([run])));
   const result = f.run();
   assert.deepEqual([result.status, result.stdout], [1, ""]);
-  assert.match(result.stderr, /sign-in has expired and could not be renewed; run `claude` once and sign in\n/);
-  assert.deepEqual([f.calls(), f.renewals().length], [[], 1]);
+  assert.match(result.stderr, /hint: .*run `claude` once and sign in\n/);
+  assert.match(result.stderr, /Not logged in/);
+  const [{ token, read }] = f.calls();
+  assert.deepEqual([token, read, f.renewals().length], [null, [""], 1]);
   assertNoTokens(f, result);
 });
 
@@ -721,6 +727,17 @@ test("a writing Claude seat without a stored login changes nothing about signing
   assert.deepEqual([f.calls()[0].token, f.renewals(), existsSync(f.file)], [null, [], false]);
 });
 
+test("a writing Claude seat cannot read a credentials file that holds only MCP logins", walled, (t) => {
+  const run = { stdout: claudeSuccess };
+  const f = claudeFixture(t, [run], { credentials: JSON.stringify({ mcpOAuth: { server: { refreshToken: "refresh-other" } } }) });
+  run.reads = [f.file];
+  const fake = join(f.home, "bin/claude");
+  writeFileSync(fake, readFileSync(fake, "utf8").replace(JSON.stringify([{ stdout: claudeSuccess }]), JSON.stringify([run])));
+  const result = f.run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(f.calls()[0].read, [""]);
+});
+
 test("a writing Claude seat retries a blank answer inside the wall", walled, (t) => {
   const f = claudeFixture(t, [{ stdout: { ...claudeSuccess, result: "" } }, { stdout: claudeSuccess }]);
   const result = f.run();
@@ -740,7 +757,7 @@ test("a writing Claude seat refuses a workspace that overlaps its config, or a l
   symlinkSync(join(f.home, "elsewhere.json"), f.file);
   const linked = f.run();
   assert.equal(linked.status, 1);
-  assert.match(linked.stderr, /because it links out of its folder/);
+  assert.match(linked.stderr, /because it links out of the folders the wall copies/);
 
   rmSync(f.file);
   writeFileSync(f.file, "refresh-old is not JSON");

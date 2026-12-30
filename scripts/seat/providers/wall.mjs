@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 const SOCKET_FOLDERS = ["/run", "/tmp", "/mnt/wsl", "/mnt/wslg"];
 
 /** @param {string} path @param {string} folder */
-const inside = (path, folder) => path === folder || path.startsWith(folder.endsWith(sep) ? folder : folder + sep);
+export const inside = (path, folder) => path === folder || path.startsWith(folder.endsWith(sep) ? folder : folder + sep);
 
 /** @param {string[]} paths */
 const existing = paths => paths.filter(path => existsSync(path)).map(path => realpathSync(path));

@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { accessToken, loginFiles } from "./claude-login.mjs";
+import { accessToken, assertCoverable, loginFiles } from "./claude-login.mjs";
 import { wallArgs, wallProblem } from "./wall.mjs";
 
 const PREAMBLE = "`.git` is read-only, so leave your changes uncommitted.";
@@ -18,9 +18,12 @@ function walled(launch, { cwd, mode, promptFile, combinedPromptFile }) {
   const config = resolve(room.workspace, launch.env.CLAUDE_CONFIG_DIR || home);
   mkdirSync(config, { recursive: true });
   const folders = [...new Set([config, home])];
+  const overlays = [...folders, join(homedir(), ".cache")];
+  const hidden = loginFiles(folders);
+  assertCoverable(hidden, overlays);
   const tenant = {
     seat: "a Claude seat that may write", cli: "Claude CLI (claude)", command: "claude",
-    overlays: [...folders, join(homedir(), ".cache")], guarded: folders, hidden: loginFiles(folders),
+    overlays, guarded: folders, hidden,
   };
   const env = { ...launch.env, PWD: room.workspace };
   delete env.CLAUDE_CODE_OAUTH_REFRESH_TOKEN;
