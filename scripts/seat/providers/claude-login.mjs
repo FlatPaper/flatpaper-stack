@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { inside } from "./wall.mjs";
 
 // A refresh token works once. A renewal inside the wall would be thrown away and could sign the user out,
@@ -23,11 +23,51 @@ function readLogin(file) {
   return { accessToken: login.accessToken, expiresAt: Number(login.expiresAt) || 0 };
 }
 
+/** @param {string} file @returns {any} undefined when there is no JSON to read */
+function readJson(file) {
+  try { return JSON.parse(readFileSync(file, "utf8")); }
+  catch { return undefined; }
+}
+
+/** A credentials file that cannot be read may still hold one. @param {string} file */
+function holdsRefreshToken(file) {
+  if (!existsSync(file)) return false;
+  const credentials = readJson(file);
+  return credentials === undefined || Boolean(credentials?.refresh_token);
+}
+
+/** @param {string} folder */
+const jsonFiles = folder => existsSync(folder) ? readdirSync(folder).filter(name => name.endsWith(".json")).map(name => join(folder, name)) : [];
+
+/** @param {string} root an Anthropic config folder @param {any} config a profile in it */
+const namedCredentials = (root, config) => config?.authentication?.credentials_path && resolve(root, config.authentication.credentials_path);
+
+/**
+ * Console sign-in and Workload Identity Federation keep their logins in profiles.
+ * @param {string[]} folders Anthropic config folders, the one in use first
+ * @param {NodeJS.ProcessEnv} env
+ */
+export function readProfiles(folders, env) {
+  const [folder] = folders;
+  const activeFile = join(folder, "active_config");
+  const name = env.ANTHROPIC_PROFILE || (existsSync(activeFile) && readFileSync(activeFile, "utf8").trim()) || "default";
+  const config = readJson(join(folder, "configs", `${name}.json`));
+  const files = folders.flatMap(root => [
+    ...jsonFiles(join(root, "credentials")),
+    ...jsonFiles(join(root, "configs")).map(file => namedCredentials(root, readJson(file))).filter(Boolean),
+  ]);
+  return {
+    name,
+    federation: config?.authentication?.type === "oidc_federation",
+    renewable: Boolean(config) && holdsRefreshToken(namedCredentials(folder, config) || join(folder, "credentials", `${name}.json`)),
+    refreshFiles: [...new Set(files.filter(holdsRefreshToken))],
+  };
+}
+
 /** @param {NodeJS.ProcessEnv} env */
-function outranksLogin(env) {
+function outranksProfiles(env) {
   return ["BEDROCK", "VERTEX", "FOUNDRY", "MANTLE", "ANTHROPIC_AWS"].some(name => /^(1|true|yes|on)$/i.test(env[`CLAUDE_CODE_USE_${name}`] ?? ""))
-    || Boolean(env.ANTHROPIC_AUTH_TOKEN || env.ANTHROPIC_API_KEY || env.CLAUDE_CODE_OAUTH_TOKEN || env.ANTHROPIC_PROFILE
-      || (env.ANTHROPIC_FEDERATION_RULE_ID && env.ANTHROPIC_ORGANIZATION_ID));
+    || Boolean(env.ANTHROPIC_AUTH_TOKEN || env.ANTHROPIC_API_KEY || env.CLAUDE_CODE_OAUTH_TOKEN);
 }
 
 /** Claude Code renews an expiring login when it starts. @param {NodeJS.ProcessEnv} env */
@@ -53,15 +93,10 @@ export function loginFiles(folders) {
   return folders.map(folder => join(folder, ".credentials.json")).filter(file => existsSync(file));
 }
 
-/**
- * @param {string} folder the Claude config folder
- * @param {NodeJS.ProcessEnv} env
- * @returns {string | undefined} the access token to hand the seat, when it signs in with this folder's login
- */
-export function accessToken(folder, env) {
-  const file = join(folder, ".credentials.json");
+/** @param {string} file @param {NodeJS.ProcessEnv} env @returns {string | undefined} the current claude.ai access token */
+function loginToken(file, env) {
   let login = readLogin(file);
-  if (!login || outranksLogin(env)) return undefined;
+  if (!login) return undefined;
   if (login.expiresAt <= Date.now() + RENEW_WITHIN_MS) {
     renew(env);
     login = readLogin(file);
@@ -70,4 +105,21 @@ export function accessToken(folder, env) {
   // The seat may still sign in another way that only Claude can see, such as `apiKeyHelper`.
   console.error(`hint: the claude.ai login has expired and could not be renewed; if the seat cannot sign in, ${SIGN_IN}`);
   return undefined;
+}
+
+/**
+ * @param {string} folder the Claude config folder
+ * @param {NodeJS.ProcessEnv} env
+ * @param {ReturnType<typeof readProfiles>} profile
+ * @returns {string | undefined} the access token to hand the seat, when it signs in with this folder's login
+ */
+export function accessToken(folder, env, profile) {
+  if (outranksProfiles(env)) return undefined;
+  const named = Boolean(env.ANTHROPIC_PROFILE);
+  const federated = Boolean(env.ANTHROPIC_FEDERATION_RULE_ID && env.ANTHROPIC_ORGANIZATION_ID);
+  const token = named || federated || profile.federation ? undefined : loginToken(join(folder, ".credentials.json"), env);
+  if (!token && profile.renewable && (named || !federated)) {
+    throw new Error(`a Claude seat that may write cannot sign in with the Anthropic profile "${profile.name}", because a renewal inside the wall would be lost and could sign you out; set ANTHROPIC_API_KEY, or unset ANTHROPIC_PROFILE and run \`claude auth login\``);
+  }
+  return token;
 }

@@ -682,6 +682,16 @@ for (const custom of [false, true]) {
       writeFileSync(files[1], login("other", hour));
       f.options.env.CLAUDE_CONFIG_DIR = other;
     }
+    // A Console profile beside a claude.ai login, with its `credentials` folder linked elsewhere in one run.
+    const anthropic = join(f.home, ".config/anthropic");
+    files.push(writeProfile(anthropic));
+    if (custom) {
+      renameSync(join(anthropic, "credentials"), join(f.home, "kept-elsewhere"));
+      symlinkSync(join(f.home, "kept-elsewhere"), join(anthropic, "credentials"));
+      f.options.env.ANTHROPIC_CONFIG_DIR = join(f.home, "moved");
+      files.push(writeProfile(join(f.home, "moved"), { name: "work" }));
+      writeFileSync(join(f.home, "moved/active_config"), "work\n");
+    }
     run.reads = files;
     const fake = join(f.home, "bin/claude");
     writeFileSync(fake, readFileSync(fake, "utf8").replace(JSON.stringify([{ stdout: claudeSuccess, waitForHost: true }]), JSON.stringify([run])));
@@ -706,6 +716,80 @@ for (const custom of [false, true]) {
     assert.equal(token, reversed(custom ? "access-other" : "access-old"));
   });
 }
+
+/** Writes a profile as a Console sign-in does, and returns its credentials file. */
+function writeProfile(root, { name = "default", type = "user_oauth", refresh = "refresh-other", path } = {}) {
+  const file = path ?? join(root, "credentials", `${name}.json`);
+  mkdirSync(join(root, "configs"), { recursive: true });
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(join(root, "configs", `${name}.json`), JSON.stringify({ authentication: { type, ...(path && { credentials_path: path }) } }));
+  writeFileSync(file, JSON.stringify({ access_token: "access-other", ...(refresh && { refresh_token: refresh }) }));
+  return file;
+}
+
+const anthropicFolder = f => join(f.home, ".config/anthropic");
+
+for (const [label, credentials, set] of [
+  ["a Console sign-in is the only login", null, f => writeProfile(anthropicFolder(f))],
+  ["the claude.ai login cannot be renewed", login("old", -hour), f => writeProfile(anthropicFolder(f))],
+  ["ANTHROPIC_PROFILE names a Console profile", login("old", hour), f => {
+    writeProfile(anthropicFolder(f), { name: "work" });
+    f.options.env.ANTHROPIC_PROFILE = "work";
+  }],
+  ["the active profile of a moved config folder is a Console sign-in", null, f => {
+    const moved = join(f.home, "moved");
+    writeProfile(moved, { name: "work" });
+    writeFileSync(join(moved, "active_config"), "work\n");
+    f.options.env.ANTHROPIC_CONFIG_DIR = moved;
+  }],
+]) {
+  test(`a writing Claude seat does not start when ${label}`, walled, (t) => {
+    const f = claudeFixture(t, [{ stdout: claudeSuccess }], { credentials });
+    set(f);
+    const result = f.run();
+    assert.deepEqual([result.status, result.stdout], [1, ""]);
+    assert.match(result.stderr, /cannot sign in with the Anthropic profile "(work|default)".*run `claude auth login`\n/);
+    assert.deepEqual(f.calls(), []);
+    assertNoTokens(f, result);
+  });
+}
+
+for (const [label, set, hidden] of [
+  ["ANTHROPIC_API_KEY beside a Console profile", f => {
+    f.options.env.ANTHROPIC_API_KEY = "made-up-key";
+    return writeProfile(anthropicFolder(f));
+  }, true],
+  ["federation variables beside a Console profile", f => {
+    Object.assign(f.options.env, { ANTHROPIC_FEDERATION_RULE_ID: "fdrl_made_up", ANTHROPIC_ORGANIZATION_ID: "made-up" });
+    return writeProfile(anthropicFolder(f));
+  }, true],
+  ["an active federation profile", f => writeProfile(anthropicFolder(f), { type: "oidc_federation", refresh: null }), false],
+]) {
+  test(`a writing Claude seat with ${label} passes no claude.ai token`, walled, (t) => {
+    const run = { stdout: claudeSuccess };
+    const f = claudeFixture(t, [run], { credentials: login("old", -hour) });
+    run.reads = [set(f)];
+    const fake = join(f.home, "bin/claude");
+    writeFileSync(fake, readFileSync(fake, "utf8").replace(JSON.stringify([{ stdout: claudeSuccess }]), JSON.stringify([run])));
+    const result = f.run();
+    assert.equal(result.status, 0, result.stderr);
+    const [{ token, read: [content] }] = f.calls();
+    assert.deepEqual([token, f.renewals(), content === ""], [null, [], hidden]);
+  });
+}
+
+test("a writing Claude seat refuses a profile credentials file it cannot hide, and a workspace that holds profiles", walled, (t) => {
+  const f = claudeFixture(t, [{ stdout: claudeSuccess }]);
+  writeProfile(anthropicFolder(f), { path: join(f.home, "elsewhere/token.json") });
+  const outside = f.run();
+  assert.equal(outside.status, 1);
+  assert.match(outside.stderr, /cannot hide .*token\.json from the seat/);
+  const overlap = f.run(["claude", anthropicFolder(f), "default", "low", f.prompt]);
+  assert.equal(overlap.status, 1);
+  assert.match(overlap.stderr, /cannot write to a workspace that overlaps/);
+  assertNoTokens(f, outside);
+  assert.deepEqual(f.calls(), []);
+});
 
 test("a writing Claude seat leaves an API key in charge and still hides the login", walled, (t) => {
   const run = { stdout: claudeSuccess };

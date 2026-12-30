@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { accessToken, assertCoverable, loginFiles } from "./claude-login.mjs";
+import { accessToken, assertCoverable, loginFiles, readProfiles } from "./claude-login.mjs";
 import { wallArgs, wallProblem } from "./wall.mjs";
 
 const PREAMBLE = "`.git` is read-only, so leave your changes uncommitted.";
@@ -18,18 +18,22 @@ function walled(launch, { cwd, mode, promptFile, combinedPromptFile }) {
   const config = resolve(room.workspace, launch.env.CLAUDE_CONFIG_DIR || home);
   mkdirSync(config, { recursive: true });
   const folders = [...new Set([config, home])];
-  const overlays = [...folders, join(homedir(), ".cache")];
-  const hidden = loginFiles(folders);
-  assertCoverable(hidden, overlays);
+  const moved = launch.env.ANTHROPIC_CONFIG_DIR;
+  const anthropic = [...new Set([...(moved ? [resolve(room.workspace, moved)] : []), join(homedir(), ".config", "anthropic")])];
+  const profile = readProfiles(anthropic, launch.env);
+  // `credentials` gets its own copy because it may link out of the config folder.
+  const overlays = [...folders, join(homedir(), ".cache"), ...anthropic.flatMap(folder => [folder, join(folder, "credentials")])];
+  const hidden = [...loginFiles(folders), ...profile.refreshFiles];
   const tenant = {
     seat: "a Claude seat that may write", cli: "Claude CLI (claude)", command: "claude",
-    overlays, guarded: folders, hidden,
+    overlays, guarded: [...folders, ...anthropic], hidden,
   };
   const env = { ...launch.env, PWD: room.workspace };
   delete env.CLAUDE_CODE_OAUTH_REFRESH_TOKEN;
   const problem = wallProblem(env, tenant, room);
   if (problem) throw new Error(`${tenant.seat} ${problem}`);
-  const token = accessToken(config, launch.env);
+  assertCoverable(hidden, overlays);
+  const token = accessToken(config, launch.env, profile);
   if (token) env.CLAUDE_CODE_OAUTH_TOKEN = token;
   writeFileSync(combinedPromptFile, `${PREAMBLE}\n\n${readFileSync(combinedPromptFile, "utf8")}`);
   const args = [launch.command, ...launch.args];
