@@ -34,7 +34,7 @@ A model the user names (`sonnet`, `opus`, `haiku`, `fable`, or a Codex model) wi
 
 A seat cannot start when its tool is not installed or not signed in, refuses the model, or cannot start its sandbox. The same applies to a spawn that is rejected for its model. When a call is denied for its arguments, correct the call instead. Exit 3 from the runner counts as a seat that cannot start. An effort that the tool rejects is different: rerun at the highest effort it accepts and report the change.
 
-Use the role's bundled default, which is its value in the plugin's `models.json`. This is the one time to read that file. If that value just failed, cannot run, or is blocked by the repo's `providers:` line, use `parent`, with `Model override: <reason>` where the guard needs it. If `parent` is what failed, do not retry it. Report that the role did not run. Tell the user which role fell back and why. Where a skill says to skip the seat, skip it. A seat that failed for another reason did not do its work, so say that and do not count it.
+For a role that lists models in order of preference, try the next entry that its rule allows. Otherwise use `parent`, with `Model override: <reason>` where the guard needs it. On a panel, replace only the entry that failed. If `parent` is what failed, do not retry it. Report that the role did not run. Tell the user which role fell back and why. Where a skill says to skip the seat, skip it. A seat that failed for another reason did not do its work, so say that and do not count it.
 
 On Linux, a Claude seat that may write needs `bwrap` and `socat` on `PATH`, and it exits 1 without them. Read-only Claude seats do not need them.
 
