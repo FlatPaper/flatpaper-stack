@@ -13,7 +13,7 @@ A value is `<provider>/<model>:<effort>`, a list of them, or `parent:<effort>`. 
 - `parent`: leave `model` unset, so the subagent runs on the parent model.
 - `claude/<alias>`: set the Agent `model` to the alias in Claude Code. In other main sessions, use a [Claude seat](#claude-seats-outside-claude-code).
 - `codex/<model>`: use a [Codex seat](#codex-seats) from Claude Code.
-- `gemini/<name>`: the Gemini agent or MCP tool that the name refers to.
+- `gemini/<model>`: use an [Antigravity seat](#antigravity-seats).
 - A list runs one subagent per entry, so its length sets the fan-out.
 
 If a value's provider is missing or the spawn rejects it, use the role's default and say so. If the default's provider is missing too, use `parent` and say so, unless the skill says to skip the seat. A role that needs something only a Claude subagent has, such as MCP tools, messages through `SendMessage` while it runs, or its own wake-ups through `/loop` or `Monitor`, treats a `codex` or `gemini` value as missing.
@@ -47,9 +47,19 @@ Pass the model name after `codex/` to the runner. For `codex/default`, pass `def
 
 If the matched model is unavailable, pass `default`. If the log reports an unsupported reasoning effort, rerun at the highest effort the CLI accepts for that model and report the change.
 
+### Antigravity seats
+
+Use an authenticated Antigravity CLI, `agy`, and bubblewrap 0.11 or later, `bwrap`, on `PATH`. Bubblewrap needs Linux, so macOS cannot run these seats. The resolver treats `gemini/*` entries as unusable when `agy` cannot start inside bubblewrap. See [Antigravity sandbox](#antigravity-sandbox) for what a seat can reach.
+
+Pass the model name after `gemini/` to the runner's `agy` provider. Use an id without an effort suffix, such as `gemini-4-neon`, because a suffix can conflict with the role's effort. For `gemini/default`, pass `default` to use the CLI's configured model.
+
+Efforts differ by model, and no Gemini model takes `max`. `agy models` lists them as id suffixes. If the log reports an unsupported reasoning effort, rerun at the highest effort the CLI accepts for that model and report the change.
+
+An Antigravity seat cannot commit. Where a skill or playbook tells a delegate to commit, the caller commits the seat's changes.
+
 ### Run a seat
 
-Here `<plugin>` is flatpaper-stack's absolute plugin path. The available providers are `codex` and `claude`.
+Here `<plugin>` is flatpaper-stack's absolute plugin path. The available providers are `codex`, `claude`, and `agy`.
 
 ```sh
 node "<plugin>/scripts/seat/seat-run.mjs" <provider> <cwd> <model|default> <effort> <prompt-file> [read-only] [--agent <path>]
@@ -64,7 +74,7 @@ The runner resolves brief and agent paths against the caller's directory. You ca
 
 For `brief.md`, the runner writes `brief.prompt.md`. The Codex provider also writes `brief.answer.md`. With `--agent reviewer.md`, both names include `.reviewer` before `.prompt.md` or `.answer.md`. Use a separate brief path for each concurrent seat.
 
-Use background Bash for Codex seats launched from Claude Code. Start one Bash command per seat with `run_in_background: true` and the description `Codex: <task>`. End your turn and read the background command's output file when the completion notification arrives. When more than one seat has finished, read all their output files in one Bash call. Call `TaskStop` on the background command to stop the seat.
+Use background Bash for Codex and Antigravity seats launched from Claude Code. Start one Bash command per seat with `run_in_background: true` and the description `Codex: <task>`. For an Antigravity seat, use `Antigravity: <task>`. End your turn and read the background command's output file when the completion notification arrives. When more than one seat has finished, read all their output files in one Bash call. Call `TaskStop` on the background command to stop the seat.
 
 Bundled seats have no Claude Agent options, subagent MCP tools, `SendMessage`, or Claude wake-ups. Use an Agent call when the task requires those capabilities.
 
@@ -77,7 +87,7 @@ The runner prints only the final answer on stdout. It prints `seat progress log:
 [seat] end status=<completed|failed> exit=<code>
 ```
 
-An unknown provider or invalid runner arguments exit 2. The runner passes through a nonzero child exit code unless Claude reports an error envelope. Codex also exits 2 for argument errors, which can happen when an outdated Codex CLI rejects a flag.
+An unknown provider or invalid runner arguments exit 2. The runner passes through a nonzero child exit code unless Claude or Antigravity reports an error envelope. An Antigravity error envelope also exits 1. Codex also exits 2 for argument errors, which can happen when an outdated Codex CLI rejects a flag.
 
 On a non-zero exit, read the end of the seat log for the cause.
 
@@ -110,6 +120,48 @@ For write seats, the runner also enables Claude's [Bash sandbox](https://code.cl
 Both modes deny calls that would prompt with `--permission-prompts none` and disable session persistence with `--no-session-persistence`.
 
 The runner disables the delegation guard and PR gate in each Codex or Claude child by setting `FLATPAPER_DELEGATION_GUARD=off` and `FLATPAPER_PR_GATE=off`. The parent keeps its settings.
+
+### Antigravity sandbox
+
+`agy` runs hooks from `.agents/hooks.json` outside its own sandbox. So the runner starts the whole `agy` process inside bubblewrap, called the wall here. `agy`'s sandbox stays on as an inner layer. When a command bypasses the inner sandbox, the wall still blocks file writes outside the workspace.
+
+The seat runs in `<cwd>`. These rules cover everything it starts, hooks and subagents included.
+
+| Path | Access |
+| --- | --- |
+| `<cwd>` in `read-only` mode | Read |
+| `<cwd>` in write mode | Read and write |
+| `.git` and a linked worktree's Git folders | Read |
+| `~/.gemini/antigravity-cli`, `~/.cache` | A private copy. Changes are discarded |
+| `/tmp`, which is also `TMPDIR` | A private empty folder. Changes are discarded |
+| The brief's own folder, when it is outside `<cwd>` and is not `/tmp` itself | Read |
+| `/run`, `/mnt/wsl`, `/mnt/wslg` | Hidden |
+| Everything else | Read |
+
+- Put files that a brief names in `<cwd>`, in the brief's own folder, or outside `/tmp`. The seat cannot see the rest of `/tmp`.
+- A write seat leaves its changes uncommitted. The caller commits them.
+- The runner refuses a write seat whose `<cwd>` overlaps `~/.gemini`.
+- The hidden folders hold the usual sockets for D-Bus, systemd, Docker, tmux, and WSL interop, so those tools fail in the seat. The runner also covers other open socket files by path, as a best effort.
+- Every process in the seat stops when the seat ends or is stopped. `SIGTERM` exits 143.
+- Conversations from a seat are not saved, so `agy --resume` cannot open them.
+
+The wall does not stop these things.
+
+- **Reading.** The seat can read your files, credentials included.
+- **Network and host services.** `agy` needs the network, so everything in the seat has it too, hooks included. It can send out what it reads. It can also reach host programs that listen on `localhost`, abstract sockets, or vsock, which WSL uses to talk to Windows. Such a program could act outside the wall.
+- **Later runs.** A write seat can add `.agents/hooks.json`, scripts, or a nested `.git` to the workspace. Those run outside the wall if you start `agy`, `git`, or project commands there. Review every new file first, ignored files included.
+- **Some socket files and named pipes.** A socket file outside the hidden folders can be reachable, for example if it opened after the seat started, was renamed or hard-linked, was opened by a relative path, or has a newline in its path. Named pipes there are reachable too.
+- **The seat log.** The seat can rewrite its own `.seat.log`.
+
+The wall protects your files from an agent that goes wrong. It does not make hostile code safe to run.
+
+A seat does not run without the wall. If bubblewrap is missing or cannot start, the runner prints the reason and exits 1.
+
+The runner sends the combined prompt on stdin to `agy --no-server --output-format json --mode accept-edits --sandbox` and returns the JSON `response`. It sets `toolPermission` to `proceed-in-sandbox`, so sandboxed commands run without a prompt. It never adds a command allow rule, because that rule also approves commands that bypass the inner sandbox. The prompt starts with a line that tells the agent never to bypass the sandbox and to report what was blocked.
+
+`agy` denies what it has not been allowed to do, and the denial ends the turn. Any denied action exits 1. The runner prints the denied actions and the partial response on stderr. An `ERROR` status exits 1 and prints its `error`.
+
+The runner also sets `FLATPAPER_DELEGATION_GUARD=off` and `FLATPAPER_PR_GATE=off` in each Antigravity child.
 
 ## Shell limits in the main session
 

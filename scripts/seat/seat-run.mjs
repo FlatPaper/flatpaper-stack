@@ -95,20 +95,20 @@ function appendLifecycleLine(path, line) {
 async function runOnce(launch, logFile) {
   if ("answerFile" in launch) rmSync(launch.answerFile, { force: true });
   const log = openSync(logFile, "a");
-  /** @type {number | "ignore"} */
-  let stdin = "ignore";
+  const stdin = launch.stdinFile === undefined ? undefined : readFileSync(launch.stdinFile);
   let child;
   try {
-    if (launch.stdinFile !== undefined) stdin = openSync(launch.stdinFile, "r");
     child = spawn(launch.command, launch.args, {
       cwd: launch.cwd,
       env: launch.env,
-      stdio: [stdin, "parseStdout" in launch ? "pipe" : log, log],
+      // A child could reopen a file descriptor for writing, even from inside a sandbox. A pipe has no file behind it.
+      stdio: [stdin ? "pipe" : "ignore", "parseStdout" in launch ? "pipe" : log, log],
     });
   } finally {
     closeSync(log);
-    if (typeof stdin === "number") closeSync(stdin);
   }
+  // A child that exits before it reads its prompt closes the pipe.
+  child.stdin?.on("error", () => {}).end(stdin);
   /** @type {Buffer[]} */
   const chunks = [];
   child.stdout?.on("data", chunk => chunks.push(chunk));
@@ -125,7 +125,7 @@ async function runOnce(launch, logFile) {
     const stdout = Buffer.concat(chunks);
     appendFileSync(logFile, stdout);
     const answer = launch.parseStdout(stdout.toString("utf8"));
-    if (answer === null && code === 0) throw new Error(`invalid ${launch.command} result envelope`);
+    if (answer === null && code === 0) throw new Error("the provider returned an invalid result envelope");
     return { code, answer: answer ?? "" };
   } finally {
     for (const signal of signals) process.off(signal, forward);

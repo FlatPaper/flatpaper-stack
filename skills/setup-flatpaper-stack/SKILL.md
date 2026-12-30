@@ -16,6 +16,7 @@ Each value is `<provider>/<model>:<effort>`, or `parent:<effort>`.
 - `claude/<alias>`: a Claude model alias. In Claude Code, set the Agent `model` to the alias. In Codex, use [Codex model routing](../flatpaper-mode/references/codex-tools.md#model-routing).
 - `codex/<model>`: a Codex model. Use a [Codex seat](../flatpaper-mode/references/spawning.md#codex-seats) from Claude Code. In Codex, use [Codex model routing](../flatpaper-mode/references/codex-tools.md#model-routing).
 - `codex/matched`: the Codex model at the parent's tier from Claude Code. In Codex, inherit the session's model.
+- `gemini/<model>`: a Gemini model run through the Antigravity CLI. Use an [Antigravity seat](../flatpaper-mode/references/spawning.md#antigravity-seats).
 - `parent`: leave `model` unset, so the role runs on the parent chat model.
 - `<effort>` is the reasoning level. How you pass it depends on the dispatch method. The ladder is `max` > `xhigh` > `high` > `medium` > `low`.
 
@@ -27,6 +28,7 @@ Check each provider. A provider that is missing gets one line in the step 3 summ
 
 - **Claude.** In Claude Code, use the aliases the Agent tool's `model` parameter offers. In Codex, check that `command -v claude` finds an executable on `PATH`. Use only aliases you can confirm the CLI supports.
 - **Codex.** Use `command -v codex` to locate the Codex CLI on `PATH`. Confirm it resolves to an executable file. If the CLI is missing, offer `parent` and any confirmed `claude/*` aliases. Read models from `~/.codex/models_cache.json` and from the file named by a top-level `model_catalog_json` setting in `~/.codex/config.toml`, when present. Use `models[].slug` and `supported_reasoning_levels[].effort` from each source. Offer only efforts on the routing ladder above. If neither source lists models, offer only `codex/default` and `codex/matched` for Codex.
+- **Gemini.** Use `command -v agy` and `command -v bwrap` to locate the Antigravity CLI and bubblewrap on `PATH`. If either is missing, offer no `gemini/*` values. Read model ids from `agy models`. Keep only ids that start with `gemini`. Record each model's efforts from the trailing suffixes, such as `-low` or `-high`, then offer the id without the suffix.
 - **Preset.** When Codex is available, read `codex-models.md` beside this skill. Offer its role lines over the bundled defaults as "use the bundled Codex preset". If the preset is missing, report its path and keep the bundled defaults available.
 
 Never write a value you have not confirmed is available. Omit preset or default lines with unavailable models if the user has not chosen a replacement. `parent` is always valid.
@@ -48,7 +50,7 @@ For `--repo`, run `node <plugin>/scripts/resolve-models.mjs` from your home dire
 - `medium — high reasoning`
 - `small — medium reasoning`
 
-**(b) Apply it.** Build the working table from the baseline in step 2. Apply the preset only if accepted. The preset chooses models. The budget then sets the effort of every line, preset lines included. On a re-run, keep role models the user changed unless they accept the preset for those roles. `unlimited`, `large`, `medium`, and `small` set the effort of every value, panel entries included, to `max`, `xhigh`, `high`, or `medium`. The `hardest tasks` role goes one step higher, up to `max`. If a model does not support that effort, use its highest supported effort below the target. For example, `unlimited` turns `parent:xhigh` into `parent:max`. Cap a named Codex model at its supported effort from step 1. For `codex/default` and `codex/matched`, follow the effort rules in `../flatpaper-mode/references/spawning.md`.
+**(b) Apply it.** Build the working table from the baseline in step 2. Apply the preset only if accepted. The preset chooses models. The budget then sets the effort of every line, preset lines included. On a re-run, keep role models the user changed unless they accept the preset for those roles. `unlimited`, `large`, `medium`, and `small` set the effort of every value, panel entries included, to `max`, `xhigh`, `high`, or `medium`. The `hardest tasks` role goes one step higher, up to `max`. If a model does not support that effort, use its highest supported effort below the target. For example, `unlimited` turns `parent:xhigh` into `parent:max`. Cap a named Codex or Gemini model at its highest supported effort from step 1. For `codex/default` and `codex/matched`, follow the effort rules in `../flatpaper-mode/references/spawning.md`.
 
 **(c) Show the roles and confirm.** Show every role with its value as a table. Mark any value whose provider or model was not detected as needing a choice. Also list each line step 2 dropped, and one line per skipped provider. Ask whether to accept as-is or change specific roles, offering the detected models plus `parent` as the options. Use AskUserQuestion, which takes at most four options per question, so offer the most likely models and let "Other" take the rest.
 
