@@ -1,0 +1,120 @@
+{
+  "exclude": [
+    {
+      "regex": "^skills/flatpaper-mode/codex-agents/",
+      "why": "Codex-worded seat prompts; a seat here takes the plugin's own agents/ files with --agent"
+    },
+    {
+      "regex": "^skills/statechart/scripts/test/",
+      "why": "development tests, not used by the skill"
+    },
+    {
+      "regex": "^skills/flatpaper-mode/scripts/watch-pr/.*\\.(test|test-helper|compile)\\.ts$",
+      "why": "development tests, not used by the skill"
+    },
+    {
+      "regex": "^skills/[^/]+/agents/openai\\.yaml$",
+      "why": "Codex skill-picker settings"
+    },
+    {
+      "regex": "^skills/flatpaper-mode/references/codex-tools\\.md$",
+      "why": "how to run the skills with Codex as the main session"
+    },
+    {
+      "regex": "^skills/setup-flatpaper-stack/codex-models\\.md$",
+      "why": "preset for a Codex main session; the setup replacement has its own"
+    }
+  ],
+  "forbidden": [
+    {
+      "regex": "ToolSearch|Task(Create|Update|List|Get|Output|Stop)|AskUserQuestion|SendMessage|NotebookEdit|WebFetch|WebSearch|Skill tool|Artifact tool|TodoWrite|MultiEdit|BashOutput|KillShell|ScheduleWakeup|(Enter|Exit)(Worktree|PlanMode)|Cron(Create|List|Delete)",
+      "except": "^scripts/seat/"
+    },
+    {
+      "regex": "\\b(Bash|Agent|Task|Grep|Glob|Monitor|Read|Edit|Write)\\b`? tools?\\b(?! (calls?|outputs?|results?|logs?|names?|docs|definitions?|descriptions?)\\b)|\\bExplore\\b`? (sub)?agents?\\b"
+    },
+    {
+      "regex": "\\bBash`? (tools?|calls?)\\b|\\bBash\\(|[a-z,(] `?(Agent|Task|Grep|Glob|Monitor|Read|Edit|Write)`? tools?\\b"
+    },
+    {
+      "regex": "(?<!\\b([Cc]lick|[Pp]ress|[Tt]ap|[Ss]elect|[Cc]hoose) (the )?)`(Bash|Read|Edit|Write|Grep|Glob|Monitor|Task)`(?! (button|label|menu|tab|link|column|field|heading|status|state|type|class|table|component|script)s?\\b)"
+    },
+    {
+      "regex": "\\bWorkflow`? tool\\b|\\bPlan`? (sub)?agent\\b(?! (work|runs|time|briefs)\\b)|\\b[Pp]lan[ -][Mm]ode\\b"
+    },
+    {
+      "regex": "subagent_type|run_in_background|isolation: |general-purpose|`Explore`|`Agent`|Agent subagent"
+    },
+    {
+      "regex": "[Cc]laude|CLAUDE|[Aa]nthropic|skill-creator",
+      "except": "^(scripts/.*|models\\.json|README\\.md|skills/flatpaper-mode/references/spawning\\.md|skills/setup-flatpaper-stack/SKILL\\.md)$"
+    },
+    {
+      "regex": "flatpaper-stack:[a-z]|(^|[ `])/loop\\b"
+    },
+    {
+      "regex": "[Cc]odex|model-seats|\\b([Ss]onnet|[Oo]pus|[Hh]aiku|[Ff]able)\\b|\\b[Gg][Pp][Tt][- ]?\\d",
+      "except": "^(scripts/.*|models\\.json|README\\.md|skills/flatpaper-mode/references/spawning\\.md|skills/setup-flatpaper-stack/SKILL\\.md)$"
+    },
+    {
+      "regex": "\\bhooks?\\b|delegation guard|user-only|reasoning level|artifact-d",
+      "except": "^(scripts/.*|models\\.json|skills/setup-flatpaper-stack/SKILL\\.md)$"
+    }
+  ],
+  "allowed": [
+    {
+      "path": "skills/make-pr-easy-to-review/SKILL.md",
+      "text": "Do not bypass hooks",
+      "why": "Git hooks"
+    },
+    {
+      "path": "skills/thermo-nuclear-code-quality-review/SKILL.md",
+      "text": "general-purpose modules",
+      "why": "code modules, not an agent type"
+    },
+    {
+      "path": "LICENSE",
+      "text": "pstack-claude",
+      "why": "attribution the license needs"
+    },
+    {
+      "path": "skills/flatpaper-help/SKILL.md",
+      "text": "~/.claude/flatpaper-stack/models.md",
+      "why": "the settings file all main agents share"
+    }
+  ],
+  "replacements": {
+    "agents/flatpaper-agent.md": {
+      "why": "Finds its files by the documented install path and yields to the project's own rules.",
+      "source": "29286c9a786d65d7d3f3948074ede1e954f2625c93a10e946422ce96e3c54e88"
+    },
+    "skills/flatpaper-help/SKILL.md": {
+      "why": "Doubles as the visible index, because hidden skills cannot be found by name here.",
+      "source": "6d4d54daeeccd3fd341009b63868c4ae700b679471e5607bb9e680ae19ab77e3"
+    },
+    "skills/flatpaper-mode/SKILL.md": {
+      "why": "No hooks, task tool, or effort levels on subagents. Delegation is proportionate and the project's rules win.",
+      "source": "8ef9b982e5f025ca30920f64a0ca320c05716aefe88c570fd0951b83ee888317"
+    },
+    "skills/flatpaper-mode/references/spawning.md": {
+      "why": "Antigravity's spawn call, agent types, and how each value in the shared role table runs here.",
+      "source": "1f1fd114be21e7c5e840188a3a2904a1e11f7df2b9eab10a7538ce03acb6bdfc"
+    },
+    "skills/flatpaper-mode/references/transcripts.md": {
+      "why": "The one place that says where Antigravity keeps transcripts.",
+      "source": null
+    },
+    "skills/flatpaper-mode/scripts/watch-pr/main.ts": {
+      "why": "The Bun entry point that the watch-pr shell script runs from a writable copy.",
+      "source": null
+    },
+    "skills/flatpaper-mode/scripts/watch-pr/watch-pr": {
+      "why": "The original installs its dependency into the plugin folder, which is read-only once installed.",
+      "source": "d955603be6cc0e8b8ffcec722f635192b2261410b1f2929abea94480e47eb5d4"
+    },
+    "skills/setup-flatpaper-stack/SKILL.md": {
+      "why": "Edits the shared settings file with Antigravity's tools. There is no session hook or budget to set up.",
+      "source": "69c46d02ecbd198d6cf51dab7ac0e4b987cc31b2c0d6d276539875c0fea11ce7"
+    }
+  }
+}

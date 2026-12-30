@@ -66,7 +66,7 @@ function hasExecutable(command, pathEnv) {
   }) ?? false;
 }
 
-export function readInstalled(home, pathEnv = process.env.PATH, codexParent = false) {
+export function readInstalled(home, pathEnv = process.env.PATH, outsideClaude = false) {
   const catalogPath = configuredCatalogPath(home);
   const sources = [readJSON(join(home, ".codex/models_cache.json")), catalogPath && readJSON(catalogPath)]
     .filter((source) => Array.isArray(source?.models));
@@ -75,7 +75,7 @@ export function readInstalled(home, pathEnv = process.env.PATH, codexParent = fa
     .map((m) => [m.slug, new Set((Array.isArray(m.supported_reasoning_levels) ? m.supported_reasoning_levels : []).map((l) => l?.effort))])) : null;
   return {
     codexAvailable: hasExecutable("codex", pathEnv), codexModels,
-    ...(codexParent ? { claudeAvailable: hasExecutable("claude", pathEnv) } : {}),
+    ...(outsideClaude ? { claudeAvailable: hasExecutable("claude", pathEnv) } : {}),
   };
 }
 
@@ -142,18 +142,21 @@ function readLayer(path, source) {
 
 const formatRef = (ref) => `${ref.provider === "parent" ? "parent" : `${ref.provider}/${ref.model}`}:${ref.effort}`;
 
-export function loadModelTable({ cwd, home, pathEnv, codexParent }) {
+export function loadModelTable({ cwd, home, pathEnv, outsideClaude }) {
   const path = fileURLToPath(new URL("../models.json", import.meta.url));
   const catalogText = readFileSync(path, "utf8");
   const catalog = parseCatalog(catalogText);
+  const installed = readInstalled(home, pathEnv, outsideClaude);
+  const root = repoRoot(cwd);
+  const overrides = [readLayer(join(home, ".claude/flatpaper-stack/models.md"), "user")];
+  if (root) overrides.push(readLayer(join(root, ".agents/models.md"), "repo"));
+  const providers = allowedProviders(overrides);
+  const noClaude = installed.claudeAvailable === false || (providers !== undefined && !providers.has("claude"));
   const bundled = { source: "bundled", path, lines: new Map([...catalog.roles].map(([name, role]) =>
-    [name, { refs: role.value.map((ref) => codexParent && ref.provider === "claude" ? { provider: "parent", effort: ref.effort } : ref),
+    [name, { refs: role.value.map((ref) => noClaude && ref.provider === "claude" ? { provider: "parent", effort: ref.effort } : ref),
       source: "bundled", path,
       lineNo: catalogText.slice(0, catalogText.indexOf(JSON.stringify(name))).split("\n").length }])) };
-  const root = repoRoot(cwd);
-  const layers = [bundled, readLayer(join(home, ".claude/flatpaper-stack/models.md"), "user")];
-  if (root) layers.push(readLayer(join(root, ".agents/models.md"), "repo"));
-  const installed = readInstalled(home, pathEnv, codexParent);
+  const layers = [bundled, ...overrides];
   const usesGemini = layers.some((layer) => [...layer.lines.values()].some(({ refs }) => refs.some((ref) => ref.provider === "gemini")));
   if (usesGemini) installed.agyProblem = wallProblem({ PATH: pathEnv ?? process.env.PATH });
   return { table: resolve(catalog, layers, installed), problems: check(catalog, layers, installed) };
@@ -163,7 +166,7 @@ function main() {
   const checking = process.argv.includes("--check");
   let problems;
   try {
-    const loaded = loadModelTable({ cwd: process.cwd(), home: homedir(), codexParent: process.argv.includes("--codex-parent") });
+    const loaded = loadModelTable({ cwd: process.cwd(), home: homedir(), outsideClaude: process.argv.includes("--outside-claude") });
     problems = loaded.problems;
     if (!checking) {
       const { table } = loaded;

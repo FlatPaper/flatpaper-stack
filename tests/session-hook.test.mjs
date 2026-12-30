@@ -98,7 +98,7 @@ test("the Codex hook adds Codex routing and model roles without the plugin root 
   assert.match(out, /^trivial edits: parent:medium  \[bundled\]$/m);
 
   writeFileSync(join(bin, "claude"), "#!/bin/sh\nexit 1\n", { mode: 0o700 });
-  assert.equal(runCodexHook("compact"), out);
+  assert.match(runCodexHook("compact"), /^trivial edits: claude\/haiku:medium  \[bundled\]$/m);
   assert.doesNotMatch(runCodexHook("startup"), /This session was just compacted/);
 });
 

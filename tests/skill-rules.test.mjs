@@ -395,7 +395,7 @@ test("setup validates the written file for the active session and reports other 
   const validation = setup.slice(validateAt, setup.indexOf("### 6. Confirm"));
   assert.ok(validation.includes("From the directory containing the file just written"));
   assert.ok(validation.includes("`node <plugin>/scripts/resolve-models.mjs --check`"));
-  assert.ok(validation.includes("Add `--codex-parent` in Codex"));
+  assert.ok(validation.includes("Add `--outside-claude` in Codex"));
   assert.ok(validation.includes("JSON `systemMessage`"));
   assert.ok(validation.includes("Show problems in the file you wrote, correct them, and rerun the check"));
   assert.ok(validation.includes("Report warnings from other layers separately"));

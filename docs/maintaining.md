@@ -4,7 +4,7 @@
 
 The Codex marketplace at `.agents/plugins/marketplace.json` points to the repository root. Codex loads the shared `skills/` and hooks through `.codex-plugin/plugin.json`. Keep the `version` in `.codex-plugin/plugin.json` and `.claude-plugin/plugin.json` in sync.
 
-`hooks/codex-hooks.json` runs `hooks/session-start.sh codex`. The script passes `--codex-parent` to the model resolver. On the `compact` source, the hook also prints the reminder from `hooks/session-compact-context.md` with Codex tool names. Codex adds the command's plain stdout to the session context. The same hook file registers `PreToolUse` checks for the delegation guard and PR gate. The [Codex tool mapping](../skills/flatpaper-mode/references/codex-tools.md) covers tool names, model routing, and the steps that still require Claude Code.
+`hooks/codex-hooks.json` runs `hooks/session-start.sh codex`. The script passes `--outside-claude` to the model resolver. On the `compact` source, the hook also prints the reminder from `hooks/session-compact-context.md` with Codex tool names. Codex adds the command's plain stdout to the session context. The same hook file registers `PreToolUse` checks for the delegation guard and PR gate. The [Codex tool mapping](../skills/flatpaper-mode/references/codex-tools.md) covers tool names, model routing, and the steps that still require Claude Code.
 
 When you change `disable-model-invocation` in a skill's frontmatter, run `node scripts/sync-codex-skill-policies.mjs`. The script keeps `agents/openai.yaml` in sync so those skills also require explicit invocation in Codex.
 
@@ -51,3 +51,22 @@ To fix what the report names:
 After you edit `sync/upstream.json`, `sync/substitutions.json`, or `models.json`, run `node scripts/sync.mjs <pin-sha>` before you commit. The report header says `config changed`. Commit the config and the written files together.
 
 After the config is committed, a file the sync would still write at the pin blocks the run as `at-pin-write`.
+
+## Antigravity build
+
+`node scripts/build-antigravity.mjs` reads `skills/`, `agents/`, `scripts/seat/`, `models.json`, and the model resolver, and writes the whole plugin to `dist/antigravity/`, which Git ignores. Edit the source, never the output.
+
+| File | Holds |
+|---|---|
+| `antigravity/substitutions.json` | Text changes, in order, in the same form as `sync/substitutions.json`. Without `files`, a rule covers Markdown |
+| `antigravity/replacements/` | Files written by hand because their content differs too much. A `{{source:## Heading}}` line copies that section from the original |
+| `antigravity/copied.json` | Every source file that the build copies, with or without text changes. `--accept <path>` adds or removes a line |
+| `antigravity/build.json` | Why each replacement exists and the hash of its source, the files left out, and the terms that must not survive |
+
+The build writes nothing and names the cause when it finds one of these problems:
+
+- A substitution matches nothing. The source text changed, so update the rule.
+- The source of a replacement changed. Read the change, update the replacement, then run the build with `--accept <path>`.
+- A source file appeared or vanished. Read the change, then run the build with `--accept <path>`.
+- A forbidden term survives. Add a substitution, or add an `allowed` entry with its `why`.
+- A path, role, or agent tool name does not exist.

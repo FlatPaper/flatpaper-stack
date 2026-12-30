@@ -26,7 +26,7 @@ Each value is `<provider>/<model>:<effort>`, or `parent:<effort>`.
 
 Check each provider. A provider that is missing gets one line in the step 3 summary and is skipped. Never ask for an API key, and never install anything.
 
-- **Claude.** In Claude Code, use the aliases the Agent tool's `model` parameter offers. In Codex, check that `command -v claude` finds an executable on `PATH`. Use only aliases you can confirm the CLI supports.
+- **Claude.** In Claude Code, use the aliases the Agent tool's `model` parameter offers. In Codex, check that `command -v claude` finds an executable on `PATH`. Use only aliases you can confirm the CLI supports. Outside Claude Code on Linux, a Claude seat that may write also needs `bwrap` and `socat`, so check `command -v bwrap` and `command -v socat` before offering `claude/*` for a role that writes.
 - **Codex.** Use `command -v codex` to locate the Codex CLI on `PATH`. Confirm it resolves to an executable file. If the CLI is missing, offer `parent` and any confirmed `claude/*` aliases. Read models from `~/.codex/models_cache.json` and from the file named by a top-level `model_catalog_json` setting in `~/.codex/config.toml`, when present. Use `models[].slug` and `supported_reasoning_levels[].effort` from each source. Offer only efforts on the routing ladder above. If neither source lists models, offer only `codex/default` and `codex/matched` for Codex.
 - **Gemini.** Use `command -v agy` and `command -v bwrap` to locate the Antigravity CLI and bubblewrap on `PATH`. If either is missing, offer no `gemini/*` values. Read model ids from `agy models`. Keep only ids that start with `gemini`. Record each model's efforts from the trailing suffixes, such as `-low` or `-high`, then offer the id without the suffix.
 - **Preset.** When Codex is available, read `codex-models.md` beside this skill. Offer its role lines over the bundled defaults as "use the bundled Codex preset". If the preset is missing, report its path and keep the bundled defaults available.
@@ -37,9 +37,9 @@ Never write a value you have not confirmed is available. Omit preset or default 
 
 The default role-to-model mapping is the file shape shown in step 4 below. If `~/.claude/flatpaper-stack/models.md` already exists, read it and treat its `# budget` line, its `session hook` line, and its role values as the current choices. Otherwise start from those defaults. A line whose role is not in step 4, such as `architect runners`, `reflect tooling`, or `pr verifier`, is from a retired role. Drop it.
 
-In Codex, replace each bundled `claude/*:<effort>` entry in the step 4 template with `parent:<effort>` before applying the budget. Keep the effort on each entry, including entries in panel lists. This matches `resolve-models.mjs --codex-parent`.
+Claude Code, Codex, and Antigravity all read this one file. If the `claude` CLI is missing outside Claude Code, replace each bundled `claude/*:<effort>` entry in the step 4 template with `parent:<effort>` before applying the budget. Keep the effort on each entry, including entries in panel lists. This matches `resolve-models.mjs --outside-claude`.
 
-For `--repo`, run `node <plugin>/scripts/resolve-models.mjs` from your home directory to read the effective user layer over bundled defaults, without repo overrides. Add `--codex-parent` in Codex. Use those role values as the baseline. Read any existing repo file as the current choices. Preserve its `providers:` restriction unless the user changes it.
+For `--repo`, run `node <plugin>/scripts/resolve-models.mjs` from your home directory to read the effective user layer over bundled defaults, without repo overrides. Add `--outside-claude` in Codex. Use those role values as the baseline. Read any existing repo file as the current choices. Preserve its `providers:` restriction unless the user changes it.
 
 ### 3. Budget, map, and confirm
 
@@ -64,7 +64,7 @@ For `--repo`, also ask whether to restrict providers. Offer no restriction or `p
 
 ### 4. Write the file
 
-For the user layer, create `~/.claude/flatpaper-stack/` if needed, then write `models.md` with a `# budget` line holding the chosen label and its target effort, a `session hook` line, and one line per role, using the same role names the skills use. Overwrite the whole file so re-runs stay idempotent. For `--repo`, create `.agents/` if needed and overwrite `.agents/models.md` with only role lines that differ from the effective user layer, plus the optional `providers:` line. Compare whole ordered lists, including efforts and empty values. Omit `session hook` and the budget comment from the repo file. Use the template below for the user file only. Fill it with the confirmed role values from step 3. In Codex, write `claude/*` entries only for roles the user explicitly chose to run as Claude seats, including choices saved on earlier runs.
+For the user layer, create `~/.claude/flatpaper-stack/` if needed, then write `models.md` with a `# budget` line holding the chosen label and its target effort, a `session hook` line, and one line per role, using the same role names the skills use. Overwrite the whole file so re-runs stay idempotent. For `--repo`, create `.agents/` if needed and overwrite `.agents/models.md` with only role lines that differ from the effective user layer, plus the optional `providers:` line. Compare whole ordered lists, including efforts and empty values. Omit `session hook` and the budget comment from the repo file. Use the template below for the user file only. Fill it with the confirmed role values from step 3.
 
 Shape:
 
@@ -100,7 +100,7 @@ interrogate reviewers: parent:high, claude/sonnet:high
 
 ### 5. Validate the written file
 
-From the directory containing the file just written, run `node <plugin>/scripts/resolve-models.mjs --check`. Use flatpaper-stack's absolute plugin path for `<plugin>`. Add `--codex-parent` in Codex. Claude Code also runs the check in its `SessionStart` hook. A JSON `systemMessage` lists problems by file. Show problems in the file you wrote, correct them, and rerun the check. Report warnings from other layers separately. Exit 0 alone does not mean valid.
+From the directory containing the file just written, run `node <plugin>/scripts/resolve-models.mjs --check`. Use flatpaper-stack's absolute plugin path for `<plugin>`. Add `--outside-claude` in Codex. Claude Code also runs the check in its `SessionStart` hook. A JSON `systemMessage` lists problems by file. Show problems in the file you wrote, correct them, and rerun the check. Report warnings from other layers separately. Exit 0 alone does not mean valid.
 
 ### 6. Confirm
 

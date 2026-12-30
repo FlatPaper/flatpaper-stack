@@ -619,6 +619,15 @@ test("Codex spawn_agent checks the resolved model and effort", (t) => {
   assert.equal(s.run("spawn_agent", { message: "Make the change." }, { agent_id: "child-thread", agent_type: "worker" }), "");
 });
 
+test("Codex without the Claude CLI may spawn a bundled Claude role on the parent model", (t) => {
+  const env = {};
+  const s = session(t, { codex: true, env });
+  env.PATH = join(s.home, "bin");
+  mkdirSync(env.PATH);
+  const spawn = { message: "Read worker.md.\nRole: trivial edits\nMake the change.", reasoning_effort: "medium" };
+  assert.equal(s.run("spawn_agent", spawn), "");
+});
+
 test("Codex activates after a skill read completes across hook invocations", (t) => {
   const s = session(t, { codex: true, active: false });
   const [call, result] = skillRead("flatpaper-mode", 0, { cmd: "nl -ba ./skills/flatpaper-mode/SKILL.md", workdir: cachePlugin }).map((row) => JSON.stringify(row) + "\n");

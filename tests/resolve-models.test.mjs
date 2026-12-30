@@ -203,22 +203,40 @@ test("CLI check is silent with missing files or valid overrides", (t) => {
   assert.match(out, /^arena cross-judge pool: none  \[bundled\]$/m);
 });
 
-test("the Codex parent uses a Claude role only when the Claude CLI is executable", (t) => {
+test("outside Claude Code, a Claude role is used only when the Claude CLI is executable", (t) => {
   const f = fixture(t);
   f.put(join(f.home, ".claude/flatpaper-stack/models.md"), "how explorer: parent:high\ntrivial edits: claude/haiku:high\n");
   f.put(join(f.repo, ".agents/models.md"), "how explorer: claude/opus:high\n");
   assert.match(f.cli([]), /^how explorer: claude\/opus:high  \[repo\]$/m);
-  assert.match(f.cli(["--codex-parent"]), /^how explorer: parent:high  \[user\]$/m);
-  assert.match(f.cli(["--codex-parent"]), /^trivial edits: parent:medium  \[bundled\]$/m);
+  assert.match(f.cli(["--outside-claude"]), /^how explorer: parent:high  \[user\]$/m);
+  assert.match(f.cli(["--outside-claude"]), /^trivial edits: parent:medium  \[bundled\]$/m);
   const claude = join(f.codex, "..", "claude");
   f.put(claude, "#!/bin/sh\nexit 99\n");
   chmodSync(claude, 0o644);
-  assert.match(f.cli(["--codex-parent", "--check"]), /claude\/opus needs the Claude CLI on PATH/);
+  assert.match(f.cli(["--outside-claude", "--check"]), /claude\/opus needs the Claude CLI on PATH/);
   chmodSync(claude, 0o755);
-  assert.match(f.cli(["--codex-parent"]), /^how explorer: claude\/opus:high  \[repo\]$/m);
-  assert.match(f.cli(["--codex-parent"]), /^trivial edits: claude\/haiku:high  \[user\]$/m);
-  assert.doesNotMatch(f.cli(["--codex-parent", "--check"]), /needs the Claude CLI on PATH/);
+  assert.match(f.cli(["--outside-claude"]), /^how explorer: claude\/opus:high  \[repo\]$/m);
+  assert.match(f.cli(["--outside-claude"]), /^trivial edits: claude\/haiku:high  \[user\]$/m);
+  assert.match(f.cli(["--outside-claude"]), /^comment sicko: claude\/sonnet:medium  \[bundled\]$/m);
+  assert.doesNotMatch(f.cli(["--outside-claude", "--check"]), /needs the Claude CLI on PATH/);
 });
+
+for (const providers of ["codex", "gemini"]) {
+  test(`providers: ${providers} moves bundled Claude roles to parent`, (t) => {
+    const f = fixture(t);
+    f.put(join(f.repo, ".agents/models.md"), `providers: ${providers}\n`);
+    const claude = join(dirname(f.codex), "claude");
+    f.put(claude, "#!/bin/sh\nexit 99\n");
+    chmodSync(claude, 0o755);
+    for (const args of [[], ["--outside-claude"]]) {
+      const out = f.cli(args);
+      assert.match(out, /^trivial edits: parent:medium  \[bundled\]$/m);
+      assert.match(out, /^arena runners: parent:high, parent:high  \[bundled\]$/m);
+      assert.deepEqual(out.match(/^.*: none  .*$/gm), ["arena cross-judge pool: none  [bundled]"]);
+      assert.doesNotMatch(out, /^skipped /m);
+    }
+  });
+}
 
 test("CLI invalid config prints only one JSON warning and still exits zero", (t) => {
   const f = fixture(t);
