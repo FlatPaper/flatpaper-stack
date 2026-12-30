@@ -142,20 +142,22 @@ The runner disables the delegation guard and PR gate in each Codex or Claude chi
 
 On Linux, the runner starts the whole `claude` process of a write seat inside bubblewrap, hooks and subagents included. It leaves Claude's own sandbox settings out, so the seat needs no `socat`. A `sandbox` setting of your own still applies. The wall follows the [Antigravity sandbox](#antigravity-sandbox) table and limits, with these differences.
 
-- The private copies are the Claude config folder (`~/.claude`, and `CLAUDE_CONFIG_DIR` when set) and `~/.cache`. `~/.claude.json` is read-only.
+- The private copies are the Claude config folder (`~/.claude`, and `CLAUDE_CONFIG_DIR` when set), the [Anthropic config folder](https://platform.claude.com/docs/en/manage-claude/wif-reference#configuration-directory) (`~/.config/anthropic`, and `ANTHROPIC_CONFIG_DIR` when set), and `~/.cache`. `~/.claude.json` is read-only.
 - The runner refuses a write seat whose `<cwd>` overlaps a config folder.
 - The seat leaves its changes uncommitted, and Bash in the seat has network access.
 - `.claude/settings.json`, hooks, and scripts that the seat adds to `<cwd>` can run later outside the wall. Review every new file first.
 
-A claude.ai refresh token works once, so a renewal inside the private copy could sign you out. The seat never holds that token.
+A refresh token works once, so a renewal inside a private copy could sign you out. The seat never holds one.
 
-- `.credentials.json` reads as empty inside the seat.
-- The runner passes only the access token, as `CLAUDE_CODE_OAUTH_TOKEN`. Commands and hooks in the seat can read it.
-- The runner passes no token when your environment already sets a credential that outranks the login, such as `ANTHROPIC_API_KEY`. See [authentication precedence](https://code.claude.com/docs/en/authentication#authentication-precedence).
-- When the access token expires within 10 minutes, the runner first runs one small `claude -p` request outside the wall, with no tools and no customizations, so Claude Code can renew it. If the token is still expired, the seat exits 1. Run `claude` once and sign in.
+- `.credentials.json` reads as empty inside the seat, MCP server logins included. So does every Anthropic profile credentials file that holds a refresh token.
+- The runner refuses a write seat that would sign in with such a profile, which is how a Claude Console sign-in without an API key is stored. Set `ANTHROPIC_API_KEY`, or unset `ANTHROPIC_PROFILE` and run `claude auth login`.
+- The runner also refuses a write seat when it cannot hide one of these files, because the file sits outside the private copies.
+- With a claude.ai login, the runner passes only the access token, as `CLAUDE_CODE_OAUTH_TOKEN`. Commands and hooks in the seat can read it.
+- The runner passes no token when a cloud provider, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`, the federation variables, or an active federation profile selects the credential. See [authentication precedence](https://code.claude.com/docs/en/authentication#authentication-precedence).
+- When the access token expires within 10 minutes, the runner first runs one small `claude -p` request outside the wall, with no tools and no customizations, so Claude Code can renew it. If the token is still expired, the runner prints a hint to run `claude` once and starts the seat without a token. Claude reports whether it can sign in another way.
 - A seat cannot renew its token. A seat that runs past the expiry time fails.
 
-Without a claude.ai login in `.credentials.json`, the runner changes nothing about signing in.
+The runner reads these choices from its environment and the profile files. It does not read `apiKeyHelper` or the `env` block in settings files.
 
 ### Antigravity sandbox
 

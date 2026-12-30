@@ -80,7 +80,11 @@ function renew(env) {
   }
 }
 
-/** The cover over a file holds only inside an overlay. A host rename would lift it anywhere else. */
+/**
+ * The cover over a file holds only inside an overlay. A host rename would lift it anywhere else.
+ * @param {string[]} files what the wall hides
+ * @param {string[]} overlays the folders it copies
+ */
 export function assertCoverable(files, overlays) {
   const copied = overlays.filter(path => existsSync(path)).map(path => realpathSync(path));
   for (const file of files) {

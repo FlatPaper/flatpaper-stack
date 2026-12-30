@@ -89,6 +89,8 @@ The brief's first line is `Read <path>/worker.md before anything else.`, as for 
 - **Parallel seats.** Start one `run_command` for each seat with a short `WaitMsBeforeAsync`, so each becomes a background task. Read each task's result when it finishes.
 - **Writers.** Give each writing seat its own Git worktree as `<cwd>` when another writer runs at the same time. A writing seat may be unable to commit, so review its diff and commit it yourself.
 - **Read-only.** A Codex read-only seat is sandboxed. A Claude read-only seat is held by Claude's own permission rules (`--permission-mode plan`), not by a filesystem sandbox. On Linux, a Claude seat that may write runs inside bubblewrap and needs `bwrap` on `PATH`. An Antigravity seat runs inside bubblewrap, which needs Linux.
+- **Claude wall.** A Claude seat that may write sees an empty `/tmp`, so keep the files its brief names in `<cwd>`, in the brief's own folder, or outside `/tmp`. It leaves its changes uncommitted.
+- **Claude sign-in.** The walled seat never holds a refresh token. It gets your claude.ai access token and cannot renew it, so a seat that outlives the token fails. It exits 1 at the start if it would sign in with a Claude Console profile, and the error says what to do. A claude.ai login that has expired and cannot be renewed only prints a hint to run `claude` once.
 - **Tests.** A read-only seat may be unable to run tests that write files. For that, use a write seat in a throwaway detached worktree.
 - **Network.** A Codex seat has no network by default, so do not give one a task that needs `gh`. On macOS, a Claude seat that may write can be blocked too.
 
