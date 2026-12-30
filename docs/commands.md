@@ -20,7 +20,7 @@ Start real work with `/flatpaper-stack:flatpaper-mode`. It picks a playbook and 
 
 For the best code, run the session on Opus at `high` effort: `claude --model opus --effort high`.
 
-Codex models require the [model-seats plugin](https://github.com/FlatPaper/model-seats) and its Codex companion. Follow its `seat` skill to run a seat. Flatpaper-stack keeps role and agent policy in [spawning.md](../skills/flatpaper-mode/references/spawning.md).
+Codex models require the `codex` CLI on `PATH`. Gemini models require Linux, with the Antigravity CLI, `agy`, and bubblewrap 0.11 or later, `bwrap`, on `PATH`. Use `<plugin>/scripts/seat/seat-run.mjs` to run a seat. See the [spawning reference](../skills/flatpaper-mode/references/spawning.md#codex-seats) for usage, role policy, and agent prompts. For Gemini, see [Antigravity seats](../skills/flatpaper-mode/references/spawning.md#antigravity-seats).
 
 ## Session hook
 

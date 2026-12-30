@@ -1,17 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, realpathSync } from "node:fs";
+import { chmodSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseCatalog } from "../scripts/stamp-models.mjs";
 import { parseLayer, readInstalled, resolve, check, loadModelTable } from "../scripts/resolve-models.mjs";
 
 const script = fileURLToPath(new URL("../scripts/resolve-models.mjs", import.meta.url));
 const catalog = parseCatalog(readFileSync(new URL("../models.json", import.meta.url), "utf8"));
-const installed = { plugins: new Set(["model-seats@local", "codex@official"]), codexModels: new Map([["known", new Set(["medium", "high"])]]) };
-const absent = { plugins: new Set(), codexModels: null };
+const installed = { codexAvailable: true, codexModels: new Map([["known", new Set(["medium", "high"])]]) };
+const absent = { codexAvailable: false, codexModels: null };
 const layer = (text, source = "user") => parseLayer(text, source, `${source}/models.md`).layer;
 const bundled = {
   source: "bundled", path: "models.json",
@@ -24,13 +24,17 @@ function fixture(t) {
   const home = join(root, "home");
   const repo = join(root, "repo");
   const put = (path, text) => { mkdirSync(join(path, ".."), { recursive: true }); writeFileSync(path, text); };
+  const bin = join(root, "tools with spaces");
+  const codex = join(bin, "codex");
+  const pathEnv = [join(root, "missing bin"), bin].join(delimiter);
+  const installCodex = () => { put(codex, "#!/bin/sh\nexit 99\n"); chmodSync(codex, 0o755); };
   mkdirSync(home);
   mkdirSync(join(repo, "nested"), { recursive: true });
   put(join(repo, ".git"), "gitdir: elsewhere\n");
   const cli = (args = ["--check"], cwd = join(repo, "nested")) => execFileSync(process.execPath, [script, ...args], {
-    cwd, env: { ...process.env, HOME: home }, encoding: "utf8",
+    cwd, env: { ...process.env, HOME: home, PATH: pathEnv }, encoding: "utf8",
   });
-  return { home, repo, root, put, cli };
+  return { home, repo, root, put, cli, codex, pathEnv, installCodex };
 }
 
 test("bundled < user < repo precedence is per role and preserves catalog order", () => {
@@ -52,7 +56,7 @@ test("one unusable entry skips a whole panel and records its source and reason",
   assert.equal(result.line.refs.length, 2);
   assert.equal(result.skipped.length, 1);
   assert.equal(result.skipped[0].line, repo.lines.get("arena runners"));
-  assert.match(result.skipped[0].reason, /model-seats/);
+  assert.match(result.skipped[0].reason, /Codex CLI on PATH/);
 });
 
 test("repo providers restrict all layers but always allow parent", () => {
@@ -87,7 +91,7 @@ for (const [text, expected] of [
   ["not a role line", /key and colon/],
   ["how explorer: nonsense", /not provider/],
   ["how explorer: parent:extreme", /effort/],
-  ["how explorer: codex/default:medium", /model-seats/],
+  ["how explorer: codex/default:medium", /Codex CLI on PATH/],
   ["providers: claude", /only in the repo/],
   ["how explorer: parent:medium,", /not provider/],
 ]) {
@@ -98,12 +102,33 @@ for (const [text, expected] of [
   });
 }
 
-test("both Codex plugins are required independently", () => {
-  for (const [key, missing] of [["codex@official", "model-seats"], ["model-seats@local", "codex plugin"]]) {
-    const problems = check(catalog, [layer("how explorer: codex/default:medium")], { plugins: new Set([key]), codexModels: null });
-    assert.equal(problems.length, 1);
-    assert.ok(problems[0].message.includes(missing));
-  }
+test("Codex routing requires an executable file on PATH", (t) => {
+  const f = fixture(t);
+  f.put(join(f.repo, ".agents/models.md"), "how explorer: codex/default:medium\n");
+  assert.match(f.cli(), /codex\/default needs the Codex CLI on PATH/);
+  mkdirSync(f.codex, { recursive: true });
+  assert.match(f.cli(), /Codex CLI on PATH/);
+  rmSync(f.codex, { recursive: true });
+  f.put(f.codex, "#!/bin/sh\nexit 99\n");
+  assert.match(f.cli(), /Codex CLI on PATH/);
+  f.installCodex();
+  assert.equal(f.cli(), "");
+  assert.match(f.cli([]), /^how explorer: codex\/default:medium  \[repo\]$/m);
+});
+
+test("Gemini entries need agy to start inside bubblewrap", (t) => {
+  const f = fixture(t);
+  f.put(join(f.repo, ".agents/models.md"), "how explorer: gemini/pro:medium\n");
+  const bwrap = (body) => {
+    const path = join(dirname(f.codex), "bwrap");
+    f.put(path, `#!/bin/sh\n${body}\n`);
+    chmodSync(path, 0o755);
+  };
+  assert.match(f.cli(), /gemini\/pro needs the Antigravity CLI \(agy\) inside bubblewrap 0\.11 or later, on Linux only: bwrap is not on PATH/);
+  bwrap("echo 'bwrap: no user namespaces' >&2; exit 1");
+  assert.match(f.cli(), /gemini\/pro needs .*: bwrap: no user namespaces/);
+  bwrap("exit 0");
+  assert.match(f.cli([]), /^how explorer: gemini\/pro:medium  \[repo\]$/m);
 });
 
 test("named Codex models need cache membership and supported effort", () => {
@@ -133,37 +158,38 @@ test("no usable layer returns null and records each skipped line", () => {
   assert.equal(result.skipped.length, 1);
 });
 
-test("readInstalled reads plugin keys and supported efforts", (t) => {
+test("readInstalled detects the Codex CLI and reads supported efforts", (t) => {
   const f = fixture(t);
-  f.put(join(f.home, ".claude/plugins/installed_plugins.json"), JSON.stringify({ plugins: { "model-seats@local": [], "codex@official": [] } }));
+  f.installCodex();
   f.put(join(f.home, ".codex/models_cache.json"), JSON.stringify({ models: [{ slug: "known", supported_reasoning_levels: [{ effort: "medium" }, { effort: "high" }] }] }));
-  assert.deepEqual(readInstalled(f.home), installed);
+  assert.deepEqual(readInstalled(f.home, f.pathEnv), installed);
 });
 
 test("readInstalled adds models from the catalog that Codex's config names", (t) => {
   const f = fixture(t);
+  f.installCodex();
   const catalogPath = join(f.home, "router-models.json");
   f.put(join(f.home, ".codex/models_cache.json"), JSON.stringify({ models: [{ slug: "known", supported_reasoning_levels: [{ effort: "medium" }] }] }));
   f.put(catalogPath, JSON.stringify({ models: [{ slug: "gemini-4-neon", supported_reasoning_levels: [{ effort: "high" }] }] }));
   f.put(join(f.home, ".codex/config.toml"), `model = "x"\nmodel_catalog_json = "${catalogPath}"\n\n[section]\nmodel_catalog_json = "/ignored.json"\n`);
-  const detected = readInstalled(f.home);
+  const detected = readInstalled(f.home, f.pathEnv);
   assert.deepEqual([...detected.codexModels.keys()].sort(), ["gemini-4-neon", "known"]);
-  assert.deepEqual(check(catalog, [layer("how explorer: codex/gemini-4-neon:high")], { ...detected, plugins: installed.plugins }), []);
+  assert.deepEqual(check(catalog, [layer("how explorer: codex/gemini-4-neon:high")], detected), []);
 });
 
 test("missing, unreadable, invalid and malformed caches silently skip model checks", (t) => {
   const f = fixture(t);
-  f.put(join(f.home, ".claude/plugins/installed_plugins.json"), JSON.stringify({ plugins: { "model-seats@local": [], "codex@official": [] } }));
+  f.installCodex();
   const path = join(f.home, ".codex/models_cache.json");
   for (const contents of [null, "bad json", "{}", '{"models":null}']) {
     if (contents !== null) f.put(path, contents);
-    const detected = readInstalled(f.home);
+    const detected = readInstalled(f.home, f.pathEnv);
     assert.equal(detected.codexModels, null);
     assert.deepEqual(check(catalog, [layer("how explorer: codex/anything:max")], detected), []);
   }
   rmSync(path);
   mkdirSync(path);
-  assert.equal(readInstalled(f.home).codexModels, null);
+  assert.equal(readInstalled(f.home, f.pathEnv).codexModels, null);
 });
 
 test("CLI check is silent with missing files or valid overrides", (t) => {
@@ -175,6 +201,23 @@ test("CLI check is silent with missing files or valid overrides", (t) => {
   const out = f.cli([]);
   assert.match(out, /^how explorer: parent:max  \[repo\]$/m);
   assert.match(out, /^arena cross-judge pool: none  \[bundled\]$/m);
+});
+
+test("the Codex parent uses a Claude role only when the Claude CLI is executable", (t) => {
+  const f = fixture(t);
+  f.put(join(f.home, ".claude/flatpaper-stack/models.md"), "how explorer: parent:high\ntrivial edits: claude/haiku:high\n");
+  f.put(join(f.repo, ".agents/models.md"), "how explorer: claude/opus:high\n");
+  assert.match(f.cli([]), /^how explorer: claude\/opus:high  \[repo\]$/m);
+  assert.match(f.cli(["--codex-parent"]), /^how explorer: parent:high  \[user\]$/m);
+  assert.match(f.cli(["--codex-parent"]), /^trivial edits: parent:medium  \[bundled\]$/m);
+  const claude = join(f.codex, "..", "claude");
+  f.put(claude, "#!/bin/sh\nexit 99\n");
+  chmodSync(claude, 0o644);
+  assert.match(f.cli(["--codex-parent", "--check"]), /claude\/opus needs the Claude CLI on PATH/);
+  chmodSync(claude, 0o755);
+  assert.match(f.cli(["--codex-parent"]), /^how explorer: claude\/opus:high  \[repo\]$/m);
+  assert.match(f.cli(["--codex-parent"]), /^trivial edits: claude\/haiku:high  \[user\]$/m);
+  assert.doesNotMatch(f.cli(["--codex-parent", "--check"]), /needs the Claude CLI on PATH/);
 });
 
 test("CLI invalid config prints only one JSON warning and still exits zero", (t) => {
@@ -196,7 +239,7 @@ test("CLI uses nearest git ancestor and shows whole-line skips", (t) => {
   f.put(join(f.repo, "nested/.agents/models.md"), "how explorer: codex/default:high");
   const out = f.cli([]);
   assert.match(out, /^how explorer: claude\/sonnet:medium  \[bundled\]$/m);
-  assert.match(out, /skipped how explorer: codex\/default:high \[repo\].*model-seats/);
+  assert.match(out, /skipped how explorer: codex\/default:high \[repo\].*Codex CLI on PATH/);
   assert.doesNotMatch(out, /^how explorer: claude\/opus/m);
 });
 
@@ -204,7 +247,7 @@ test("loadModelTable returns the role lines and skips printed by the CLI", (t) =
   const f = fixture(t);
   f.put(join(f.home, ".claude/flatpaper-stack/models.md"), "how explorer: claude/opus:high\n");
   f.put(join(f.repo, ".agents/models.md"), "how explorer: codex/default:high\nbug-fix: parent:max\n");
-  const { table } = loadModelTable({ cwd: realpathSync(join(f.repo, "nested")), home: f.home });
+  const { table } = loadModelTable({ cwd: realpathSync(join(f.repo, "nested")), home: f.home, pathEnv: f.pathEnv });
   assert.equal(table.get("how explorer").line.source, "user");
   assert.equal(table.get("how explorer").skipped[0].line.source, "repo");
   assert.equal(table.get("bug-fix").line.source, "repo");

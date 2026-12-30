@@ -1,10 +1,22 @@
 # Maintaining flatpaper-stack
 
+## Codex packaging
+
+The Codex marketplace at `.agents/plugins/marketplace.json` points to the repository root. Codex loads the shared `skills/` and hooks through `.codex-plugin/plugin.json`. Keep the `version` in `.codex-plugin/plugin.json` and `.claude-plugin/plugin.json` in sync.
+
+`hooks/codex-hooks.json` runs `hooks/session-start.sh codex`. The script passes `--codex-parent` to the model resolver. On the `compact` source, the hook also prints the reminder from `hooks/session-compact-context.md` with Codex tool names. Codex adds the command's plain stdout to the session context. The same hook file registers `PreToolUse` checks for the delegation guard and PR gate. The [Codex tool mapping](../skills/flatpaper-mode/references/codex-tools.md) covers tool names, model routing, and the steps that still require Claude Code.
+
+When you change `disable-model-invocation` in a skill's frontmatter, run `node scripts/sync-codex-skill-policies.mjs`. The script keeps `agents/openai.yaml` in sync so those skills also require explicit invocation in Codex.
+
+`hooks/hook-event.mjs` normalizes both platforms' `PreToolUse` input. It identifies Codex by `turn_id`. In Codex 0.180.0, shell commands reach hooks as `Bash` and patch edits as `apply_patch`. The delegation guard matches native spawn names by the `spawn_agent` suffix, including `multi_agent_v1spawn_agent`. Both checks inspect `write_stdin`. Codex puts `agent_id` on tool calls from native subagents. Set hook durations in seconds with `timeout`.
+
+`hooks/codex-skills.mjs` reads Codex rollout `response_item` records. It recognizes native loads and completed shell reads from the plugin cache or the root in `CLAUDE_PLUGIN_ROOT`. If the variable is unset, it also accepts the root reported by `SessionStart` and the root that contains the hook. Claude Code keeps its existing transcript markers. Run `node --test tests/codex-plugin.test.mjs tests/delegation-guard.test.mjs tests/pr-gate.test.mjs` to check registration and input handling for both platforms.
+
 ## Model defaults
 
 Bundled role defaults live in `models.json`. `node scripts/resolve-models.mjs` prints the effective table after user and repository overrides. On startup, resume, clear, and compaction, `hooks/session-start.sh` adds this table to the session context, unless `models.md` sets `session hook: off`.
 
-Codex models require the [model-seats plugin](https://github.com/FlatPaper/model-seats), which owns the runtime and its `seat` skill. Keep flatpaper-stack's agent prompts in `skills/flatpaper-mode/codex-agents/` and its seat policy in `skills/flatpaper-mode/references/spawning.md`.
+The bundled runner lives at `scripts/seat/seat-run.mjs`. `scripts/seat/providers/index.mjs` registers `codex.mjs`, `claude.mjs`, and `agy.mjs`. Each provider calls its CLI on `PATH`. `agy-wall.mjs` builds the bubblewrap arguments that contain `agy`. Keep agent prompts in `skills/flatpaper-mode/codex-agents/` and seat policy in `skills/flatpaper-mode/references/spawning.md`. The optional setup preset lives at `skills/setup-flatpaper-stack/codex-models.md`.
 
 In skill prose, name only the role as "the `<role>` role". To change a bundled default, edit `models.json`, then run `node scripts/stamp-models.mjs` to update the models.md template in `setup-flatpaper-stack`.
 

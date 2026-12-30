@@ -57,9 +57,9 @@ const rules = [
     phrase: "Take the first entry whose model wrote none of the work under review.",
   },
   {
-    source: "PR3b Codex seats load the owning plugin skill",
+    source: "Codex seats run in background Bash",
     file: "skills/flatpaper-mode/references/spawning.md",
-    phrase: "Load its `seat` skill and follow it.",
+    phrase: "Start one Bash command per seat with `run_in_background: true` and the description `Codex: <task>`.",
   },
   {
     source: "e58dd04 sync: bullet-only playbooks still copy one task per item",
@@ -304,7 +304,7 @@ const rules = [
   {
     source: "PR3b Codex roles follow spawning.md",
     file: "skills/flatpaper-mode/SKILL.md",
-    phrase: "A role that calls for a Codex model runs a Codex seat per `references/spawning.md`.",
+    phrase: "A role that calls for a Codex model runs a Codex seat with `<plugin>/scripts/seat/seat-run.mjs` per `references/spawning.md`.",
   },
   {
     source: "#38 the pause resume note records the work split",
@@ -312,14 +312,14 @@ const rules = [
     phrase: "Record the work split too: each open piece of work with its role, model, and effort",
   },
   {
-    source: "PR3b missing model-seats drops Codex lines",
+    source: "missing Codex CLI drops Codex entries",
     file: "skills/flatpaper-mode/references/spawning.md",
-    phrase: "The resolver drops `codex/*` lines when model-seats is missing.",
+    phrase: "The resolver treats `codex/*` entries as unusable when the Codex CLI is missing.",
   },
   {
-    source: "PR3b Codex briefs carry the worker preamble",
+    source: "Seat briefs carry the worker preamble",
     file: "skills/flatpaper-mode/references/spawning.md",
-    phrase: "Start every Codex brief with `Read <path>/worker.md before anything else.`, just like an Agent kickoff.",
+    phrase: "Start every seat brief with `Read <path>/worker.md before anything else.`, just like an Agent kickoff.",
   },
   {
     source: "finished Codex seat outputs are read together",
@@ -334,17 +334,17 @@ const rules = [
   {
     source: "PR3b Comment Sicko edits the session's own checkout",
     file: "skills/no-comments/SKILL.md",
-    phrase: "A Codex seat gets the session's own checkout as `<cwd>`",
+    phrase: "pass the session's own checkout as `<cwd>` to `<plugin>/scripts/seat/seat-run.mjs`",
   },
   {
     source: "PR3b Codex swarm workers follow spawning.md",
     file: "skills/swarm/SKILL.md",
-    phrase: "A Codex worker is a Codex seat per spawning.md.",
+    phrase: "Run a Codex worker with `<plugin>/scripts/seat/seat-run.mjs` per spawning.md.",
   },
   {
     source: "#38 a Codex arena judge runs read-only",
     file: "skills/arena/SKILL.md",
-    phrase: "a `codex` judge is a Codex seat run with `read-only`",
+    phrase: "a `codex` judge uses `<plugin>/scripts/seat/seat-run.mjs` with `read-only`",
   },
   {
     source: "#38 a delegated step's arena grafts are folded by a fresh delegate",
@@ -358,26 +358,36 @@ const rules = [
   },
 ];
 
-test("setup offers Codex only with both installed plugins and reads the local model cache", () => {
+test("setup checks for the Codex CLI on PATH and reads local model data", () => {
   const setup = readFileSync(join(repo, "skills/setup-flatpaper-stack/SKILL.md"), "utf8");
-  assert.ok(setup.includes("`plugins` object in `~/.claude/plugins/installed_plugins.json`"));
-  assert.ok(setup.includes("only when both a `model-seats@...` key and a `codex@...` key exist"));
+  assert.ok(setup.includes("Use `command -v codex` to locate the Codex CLI on `PATH`"));
   assert.ok(setup.includes("`models[].slug` and `supported_reasoning_levels[].effort`"));
-  assert.ok(setup.includes("Without both plugins, offer only `parent` and `claude/*`"));
+  assert.ok(setup.includes("`command -v claude` finds an executable on `PATH`"));
+  assert.ok(setup.includes("If the CLI is missing, offer `parent` and any confirmed `claude/*` aliases"));
+  assert.ok(!setup.includes("installed_plugins.json"));
   assert.ok(!setup.includes("claude plugin list"));
   assert.ok(!setup.includes("VALID_REASONING_EFFORTS"));
 });
 
-test("setup offers the installed model-seats preset over bundled defaults", () => {
-  const setup = readFileSync(join(repo, "skills/setup-flatpaper-stack/SKILL.md"), "utf8");
-  assert.ok(setup.includes("model-seats' `installPath`"));
-  assert.ok(setup.includes("read `<installPath>/models.md`"));
-  assert.ok(setup.includes('"use Codex where model-seats recommends"'));
+test("setup offers the bundled Codex preset over role defaults", () => {
+  const dir = join(repo, "skills/setup-flatpaper-stack");
+  const setup = readFileSync(join(dir, "SKILL.md"), "utf8");
+  assert.ok(setup.includes("read `codex-models.md` beside this skill"));
+  assert.ok(setup.includes('"use the bundled Codex preset"'));
   assert.ok(setup.includes("If the preset is missing, report its path"));
   assert.ok(setup.includes("The budget then sets the effort of every line, preset lines included."));
+  const preset = readFileSync(join(dir, "codex-models.md"), "utf8");
+  assert.deepEqual(preset.split("\n").filter(line => line && !line.startsWith("#")), [
+    "pr deep reviewer: codex/matched:high",
+    "pr triage reviewer: codex/matched:medium",
+    "trail reviewer: codex/matched:medium",
+    "arena runners: parent:medium, codex/matched:medium",
+    "arena cross-judge pool: codex/matched:medium",
+    "interrogate reviewers: parent:medium, codex/matched:medium",
+  ]);
 });
 
-test("setup validates the written file with the SessionStart check until output is empty", () => {
+test("setup validates the written file for the active session and reports other layers separately", () => {
   const setup = readFileSync(join(repo, "skills/setup-flatpaper-stack/SKILL.md"), "utf8");
   const writeAt = setup.indexOf("### 4. Write the file");
   const validateAt = setup.indexOf("### 5. Validate the written file");
@@ -385,10 +395,10 @@ test("setup validates the written file with the SessionStart check until output 
   const validation = setup.slice(validateAt, setup.indexOf("### 6. Confirm"));
   assert.ok(validation.includes("From the directory containing the file just written"));
   assert.ok(validation.includes("`node <plugin>/scripts/resolve-models.mjs --check`"));
-  assert.ok(validation.includes("same check the SessionStart hook runs"));
-  assert.ok(validation.includes("Empty output means valid"));
+  assert.ok(validation.includes("Add `--codex-parent` in Codex"));
   assert.ok(validation.includes("JSON `systemMessage`"));
-  assert.ok(validation.includes("correct the file, and rerun until output is empty"));
+  assert.ok(validation.includes("Show problems in the file you wrote, correct them, and rerun the check"));
+  assert.ok(validation.includes("Report warnings from other layers separately"));
 });
 
 test("setup --repo writes only differences from the effective user layer", () => {
@@ -421,10 +431,16 @@ test("every flatpaper agent has a Codex prompt", () => {
   }
 });
 
-test("skills delegate Codex execution without naming a bundled runner path", () => {
-  const runner = "seat-run.mjs";
+test("Codex routes use the bundled seat runner and skills name no companion plugin", () => {
+  const runner = "<plugin>/scripts/seat/seat-run.mjs";
+  assert.ok(existsSync(join(repo, "scripts/seat/seat-run.mjs")));
+  for (const file of ["flatpaper-mode/references/spawning.md", "flatpaper-mode/SKILL.md", "arena/SKILL.md", "swarm/SKILL.md", "no-comments/SKILL.md"]) {
+    assert.ok(readFileSync(join(repo, "skills", file), "utf8").includes(runner), `${file} names the bundled runner`);
+  }
+  const setup = readFileSync(join(repo, "skills/setup-flatpaper-stack/SKILL.md"), "utf8");
+  assert.ok(setup.includes("../flatpaper-mode/references/spawning.md#codex-seats"));
   for (const file of readdirSync(join(repo, "skills"), { recursive: true }).filter((file) => file.endsWith(".md"))) {
-    assert.ok(!readFileSync(join(repo, "skills", file), "utf8").includes(runner), `${file} delegates to the seat skill`);
+    assert.doesNotMatch(readFileSync(join(repo, "skills", file), "utf8"), /model-seats|openai-codex|codex-plugin-cc/i, file);
   }
 });
 
