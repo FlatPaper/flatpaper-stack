@@ -114,7 +114,7 @@
     },
     "skills/setup-flatpaper-stack/SKILL.md": {
       "why": "Edits the shared settings file with Antigravity's tools. There is no session hook or budget to set up.",
-      "source": "69c46d02ecbd198d6cf51dab7ac0e4b987cc31b2c0d6d276539875c0fea11ce7"
+      "source": "57bb7d4f5287f442e98467735010dda87aac2097b998baa6e53c65b145406bcd"
     }
   }
 }

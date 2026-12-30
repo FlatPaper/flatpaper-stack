@@ -12,7 +12,7 @@ Write `~/.claude/flatpaper-stack/models.md`. With `--repo`, write `<repo root>/.
 Each value is `<provider>/<model>:<effort>`, or `parent:<effort>`. The efforts are `low`, `medium`, `high`, `xhigh`, and `max`.
 
 - `parent`: the model the chat runs on.
-- `claude/<alias>`: the aliases are `sonnet`, `opus`, `haiku`, and `fable`. Offer it only when `command -v claude` finds the tool. Do not offer `haiku` for a read-only role, because a read-only Haiku seat runs on Sonnet. On Linux, before offering it for a role that writes, also check `command -v bwrap` and `command -v socat`. `comment sicko` and `interrogate reviewers` write too.
+- `claude/<alias>`: the aliases are `sonnet`, `opus`, `haiku`, and `fable`. Offer it only when `command -v claude` finds the tool. Do not offer `haiku` for a read-only role, because a read-only Haiku seat runs on Sonnet. On Linux, before offering it for a role that writes, also check `command -v bwrap`. `comment sicko` and `interrogate reviewers` write too.
 - `codex/<model>`: offer it only when `command -v codex` finds the tool. Offer the `slug` of each entry in `~/.codex/models_cache.json` whose `visibility` is `list`, with the efforts in its `supported_reasoning_levels`. `codex/default` needs no list.
 - `gemini/<model>`: offer it only when `command -v agy` and `command -v bwrap` find both. Take ids that start with `gemini` from `agy models`, without the effort suffix.
 
