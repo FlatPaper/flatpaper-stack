@@ -546,8 +546,7 @@ const login = (name, expiresIn) => JSON.stringify({ claudeAiOauth: {
   accessToken: `access-${name}`, refreshToken: `refresh-${name}`, expiresAt: Date.now() + expiresIn } });
 const reversed = text => [...text].reverse().join("");
 
-/** `renewal` is the credentials file the stub leaves behind when it runs outside the wall. */
-function claudeFixture(t, runs, { credentials = login("old", hour), renewal } = {}) {
+function claudeFixture(t, runs, { credentials = login("old", hour), renewedCredentials } = {}) {
   const f = walledFixture(t);
   const bin = join(f.home, "bin");
   for (const command of ["bwrap", "git"]) {
@@ -570,8 +569,8 @@ const argv = process.argv.slice(2);
 const token = process.env.CLAUDE_CODE_OAUTH_TOKEN;
 if (argv.includes("--safe-mode")) {
   appendFileSync(${JSON.stringify(renewals)}, JSON.stringify({ argv, cwd: process.cwd(), token: token ?? null }) + "\\n");
-  const renewal = ${JSON.stringify(renewal ?? null)};
-  if (renewal) { writeFileSync(${JSON.stringify(`${file}.new`)}, renewal); renameSync(${JSON.stringify(`${file}.new`)}, ${JSON.stringify(file)}); }
+  const renewedCredentials = ${JSON.stringify(renewedCredentials ?? null)};
+  if (renewedCredentials) { writeFileSync(${JSON.stringify(`${file}.new`)}, renewedCredentials); renameSync(${JSON.stringify(`${file}.new`)}, ${JSON.stringify(file)}); }
   process.exit(0);
 }
 const runs = existsSync(${JSON.stringify(f.log)}) ? readFileSync(${JSON.stringify(f.log)}, "utf8").split("\\n").filter(line => line.startsWith("call ")).length : 0;
@@ -599,7 +598,6 @@ const attempt = action => { try { return action(); } catch (error) { return erro
 
 const claudeSuccess = { is_error: false, result: answer };
 
-/** Neither token may reach the seat's arguments, its log, or the files beside the brief. */
 function assertNoTokens(f, result) {
   const visible = [result.stdout, result.stderr, ...[join(f.home, "bwrap.argv"), f.log, `${f.stem}.prompt.md`]
     .filter(existsSync).map(path => readFileSync(path, "utf8")), JSON.stringify(f.calls().map(call => call.argv))];
@@ -633,14 +631,14 @@ test("a writing Claude seat changes its project and nothing else", walled, (t) =
   assert.deepEqual(after, { ...before, [join(f.cwd, "new")]: "escaped" });
 });
 
-for (const [label, expiresIn, renewal, renewals, token] of [
+for (const [label, expiresIn, renewedCredentials, renewals, token] of [
   ["passes a current access token without renewing", hour, undefined, 0, "access-old"],
   ["renews an expired login first", -hour, login("new", hour), 1, "access-new"],
   ["renews a login that is about to expire", 5 * 60_000, login("new", hour), 1, "access-new"],
   ["uses a still-valid token that was not renewed", 8 * 60_000, undefined, 1, "access-old"],
 ]) {
   test(`a writing Claude seat ${label}`, walled, (t) => {
-    const f = claudeFixture(t, [{ stdout: claudeSuccess }], { credentials: login("old", expiresIn), renewal });
+    const f = claudeFixture(t, [{ stdout: claudeSuccess }], { credentials: login("old", expiresIn), renewedCredentials });
     f.options.env.FLATPAPER_DELEGATION_GUARD = "on";
     const result = f.run();
     assert.deepEqual([result.status, result.stdout], [0, answer], result.stderr);
@@ -682,7 +680,6 @@ for (const custom of [false, true]) {
       writeFileSync(files[1], login("other", hour));
       f.options.env.CLAUDE_CONFIG_DIR = other;
     }
-    // A Console profile beside a claude.ai login, with its `credentials` folder linked elsewhere in one run.
     const anthropic = join(f.home, ".config/anthropic");
     files.push(writeProfile(anthropic));
     if (custom) {
@@ -717,7 +714,6 @@ for (const custom of [false, true]) {
   });
 }
 
-/** Writes a profile as a Console sign-in does, and returns its credentials file. */
 function writeProfile(root, { name = "default", type = "user_oauth", refresh = "refresh-other", path } = {}) {
   const file = path ?? join(root, "credentials", `${name}.json`);
   mkdirSync(join(root, "configs"), { recursive: true });

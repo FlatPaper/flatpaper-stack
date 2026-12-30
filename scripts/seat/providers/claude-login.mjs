@@ -29,8 +29,8 @@ function readJson(file) {
   catch { return undefined; }
 }
 
-/** A credentials file that cannot be read may still hold one. @param {string} file */
-function holdsRefreshToken(file) {
+/** @param {string} file */
+function mayHoldRefreshToken(file) {
   if (!existsSync(file)) return false;
   const credentials = readJson(file);
   return credentials === undefined || Boolean(credentials?.refresh_token);
@@ -59,8 +59,8 @@ export function readProfiles(folders, env) {
   return {
     name,
     federation: config?.authentication?.type === "oidc_federation",
-    renewable: Boolean(config) && holdsRefreshToken(namedCredentials(folder, config) || join(folder, "credentials", `${name}.json`)),
-    refreshFiles: [...new Set(files.filter(holdsRefreshToken))],
+    renewable: Boolean(config) && mayHoldRefreshToken(namedCredentials(folder, config) || join(folder, "credentials", `${name}.json`)),
+    refreshFiles: [...new Set(files.filter(mayHoldRefreshToken))],
   };
 }
 
@@ -124,7 +124,6 @@ export function accessToken(folder, env, profile) {
   const token = named || federated || profile.federation ? undefined : loginToken(join(folder, ".credentials.json"), env, !profile.renewable);
   if (!token && profile.renewable && (named || !federated)) {
     if (named) throw new Error(`a Claude seat that may write cannot sign in with the Anthropic profile "${profile.name}", because a renewal inside the wall would be lost and could sign you out; set ANTHROPIC_API_KEY, or unset ANTHROPIC_PROFILE and run \`claude auth login\``);
-    // As above, `apiKeyHelper`, a saved API key, or settings may still sign the seat in.
     console.error(`hint: the login of the Anthropic profile "${profile.name}" is hidden from the seat; if the seat cannot sign in, set ANTHROPIC_API_KEY or run \`claude auth login\``);
   }
   return token;
