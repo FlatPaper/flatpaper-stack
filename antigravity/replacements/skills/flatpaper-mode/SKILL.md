@@ -22,7 +22,7 @@ The Principles section below grounds every trigger. In your reply, name each pri
 The remaining triggers live only here:
 
 - First message → restate the user's goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
-- Starting a subagent → the first line of its `Prompt` is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. A subagent does not see this conversation, so the brief carries the goal, the task, the file paths, any project rule that limits the work, and what to return.
+- Starting a subagent or a seat → the first line of its `Prompt` or brief file is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. Neither sees this conversation, so the brief carries the goal, the task, the file paths, any project rule that limits the work, and what to return.
 - A fork you could settle by running something → prototype it per `playbooks/prototype.md` instead of asking.
 - Code → name the data shape first. Across a function boundary → **architect**. Fan-out → **swarm**. Bakeoff → **arena**. Contested design → **interrogate**. When Feature's **Short path** applies, the `architect` and `interrogate` triggers yield to its skips. When Bug fix's **Focused-fix exception** applies, the `architect` trigger yields to its skips.
 - Persistent state → applies to any change that adds or changes a database table or column, a stored document field, a persisted file format, or a key in a durable store. Before shaping the change, list every place that already holds state for the same entity. The plan names the one owner and extends it, per **Model the Domain**. A new table or store needs one sentence on why no existing owner fits. This trigger does not yield to Feature's **Short path** or Bug fix's **Focused-fix exception**.
@@ -56,7 +56,7 @@ The remaining triggers live only here:
 
 Record a delegated step that you did yourself as `done directly: <reason>`. Do not spawn a second agent to redo work that one agent already returned with evidence.
 
-**How to spawn.** Before your first spawn, read `references/spawning.md` in full and follow it for every spawn. It holds the call shape, the agent types, and the model for each role.
+**How to spawn.** Before your first spawn, read `references/spawning.md` in full and follow it for every spawn. It holds the call shape, the agent types, the model for each role, and how to run a role as a seat when the settings give it one.
 
 **What you keep.** You own every subagent's work. Review its diff, run the verification yourself, and write your own summary. The chat running the playbook writes briefs, commits, and PR text.
 

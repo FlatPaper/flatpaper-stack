@@ -72,7 +72,7 @@ function applyRules(rules, path, text, hits) {
 
 export function derive(root) {
   const config = loadConfig(root);
-  const source = readTree(root, ["skills", "agents"]);
+  const source = readTree(root, ["skills", "agents", "scripts/seat"]);
   const replacements = readTree(join(root, "antigravity/replacements"), ["skills", "agents"]);
   const problems = [];
   const output = new Map();
@@ -153,7 +153,8 @@ function checkOutput({ config, source, output, roles }) {
     if (!isText(bytes)) continue;
     const text = bytes.toString("utf8");
     text.split("\n").forEach((line, i) => {
-      for (const { regex } of config.forbidden) {
+      for (const { regex, except } of config.forbidden) {
+        if (except && new RegExp(except).test(path)) continue;
         if (!new RegExp(regex).test(line)) continue;
         const allow = config.allowed.find((a) => a.path === path && line.includes(a.text));
         if (allow) usedAllows.add(allow);
@@ -210,7 +211,7 @@ export function accept(root, path) {
   if (replaced) {
     replaced.source = existsSync(source) ? sha256(readFileSync(source)) : null;
     writeConfig(root, "build.json", build);
-  } else if (/^(skills|agents)\//.test(path) && existsSync(source) && !isExcluded(build.exclude, path)) {
+  } else if (/^(skills|agents|scripts\/seat)\//.test(path) && existsSync(source) && !isExcluded(build.exclude, path)) {
     copied.add(path);
   } else if (!known) {
     throw new BuildError([`${path}: not a source file, a replacement, or a path in copied.json`]);

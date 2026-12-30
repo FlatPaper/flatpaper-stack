@@ -69,7 +69,7 @@ Start a new Codex session and type `$flatpaper-mode` to select `flatpaper-stack:
 
 ## Use it in Antigravity
 
-The same skills build into a plugin for Google's Antigravity. It has no hooks, Codex seats, or effort levels. A role runs on `inherit`, `flash`, or `pro`, and small jobs run without a subagent.
+The same skills build into a plugin for Google's Antigravity. It has no hooks. A role runs on `inherit`, `flash`, or `pro`, or on a Claude or Codex seat through the same runner, and small jobs run without a subagent.
 
 ```bash
 node scripts/build-antigravity.mjs

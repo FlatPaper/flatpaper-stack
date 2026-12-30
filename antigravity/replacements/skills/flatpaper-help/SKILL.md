@@ -16,7 +16,7 @@ Most flatpaper-stack skills are absent from your skill list, to keep it short. T
 ## Get set up
 
 1. Install per the plugin's README, then start a new conversation so the skills load.
-2. Optional: ask for the [setup-flatpaper-stack](../setup-flatpaper-stack/SKILL.md) skill. It picks a model tier for each kind of subagent.
+2. Optional: ask for the [setup-flatpaper-stack](../setup-flatpaper-stack/SKILL.md) skill. It picks a model for each kind of subagent. With a command-line tool from another model family installed, a role can run there as a seat.
 3. Start a real task: name flatpaper-mode, give a goal, and give a check that can pass or fail.
 
 To run a skill, name it in plain words, such as "use the recall skill on the login work". The `/` menu also lists the skills, and `/skills` browses them. Pick the entry that belongs to flatpaper-stack when a built-in command has the same name. `/swarm` is one: the built-in command is a different feature.
@@ -68,7 +68,7 @@ The default answer is flatpaper-mode. Name a skill directly when the user wants 
 | Turn their own working habits into a personal mode skill | [automate-me](../automate-me/SKILL.md) |
 | Turn what a finished task taught into skill edits | [reflect](../reflect/SKILL.md) |
 | Stop agents from repeating the same mistakes in this repo | [correct](../correct/SKILL.md) |
-| Pick a model tier for each kind of subagent | [setup-flatpaper-stack](../setup-flatpaper-stack/SKILL.md) |
+| Pick a model or a seat for each kind of subagent | [setup-flatpaper-stack](../setup-flatpaper-stack/SKILL.md) |
 | Audit agent-facing prose, replace enforceable rules with code and checks, and prune the rest by blinded ablation | [no-prose](../no-prose/SKILL.md) |
 | Run both deep branch reviews, for bugs and for code quality | [thermos](../thermos/SKILL.md) |
 | Run one of them: bugs, breakage, and security | [thermo-nuclear-review](../thermo-nuclear-review/SKILL.md) |

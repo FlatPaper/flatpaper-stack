@@ -1,6 +1,6 @@
 # Spawning subagents
 
-Follow this for every subagent. A skill names a role, such as the `how explorer` role. This file says which model that role runs on.
+Follow this for every subagent. A skill names a role, such as the `how explorer` role. This file says which model that role runs on. A role on `inherit`, `flash`, or `pro` runs as a subagent. A role on a `claude/` or `codex/` value runs as a [seat](#seats).
 
 ## The call
 
@@ -40,7 +40,7 @@ A subagent that wrote nothing, or that used `Workspace: inherit`, needs only ste
 | `comment-sicko` | The reviewer that the **no-comments** skill uses |
 | `thermo-nuclear-review-subagent`, `thermo-nuclear-code-quality-review-subagent` | The two reviewers that the **thermos** skill uses |
 
-Tell a reviewer, judge, or explorer to change no files. If a type is missing, use `self` and say so.
+Tell an explorer, a judge, or a reviewer that only reports to change no files. If a type is missing, use `self` and say so.
 
 ## Model for each role
 
@@ -70,14 +70,64 @@ Tell a reviewer, judge, or explorer to change no files. If a type is missing, us
 | `swarm hard workers` | inherit |
 | `interrogate reviewers` | inherit, flash |
 
-A role with a list runs one subagent for each entry.
+A role with a list runs one subagent or seat for each entry.
 
-A model that the user names in the chat wins. Next comes a line for that role in `~/.gemini/flatpaper-stack/models.md`, which the **setup-flatpaper-stack** skill writes. Read that file once before your first spawn, if it exists. A line there reads `<role>: <model>` with `inherit`, `flash`, or `pro`, or a comma-separated list for `arena runners` and `interrogate reviewers`. Ignore a line that has any other value, and say so.
+A model that the user names in the chat wins. Next comes a line for that role in `~/.gemini/flatpaper-stack/models.md`, which the **setup-flatpaper-stack** skill writes. Read that file once before your first spawn, if it exists. A line there reads `<role>: <value>`, or a comma-separated list for `arena runners` and `interrogate reviewers`. A value is one of these.
 
-If a spawn fails on quota or an unavailable model, tell the user which role failed. Do not switch to a stronger model on your own.
+- `inherit`, `flash`, or `pro`: a subagent through `invoke_subagent`. This is how every Gemini role runs. Do not start an `agy` seat for one.
+- `claude/<alias>:<effort>`: a Claude seat, such as `claude/sonnet:high`.
+- `codex/<model>:<effort>`: a Codex seat. The models depend on the user's account.
 
-There is no thinking level for each subagent. For hard work, choose a stronger model and write a sharper brief.
+The effort is `low`, `medium`, `high`, `xhigh`, or `max`, and `medium` when the line has none. Ignore a line that has any other value, and say so.
+
+If a subagent fails on quota or an unavailable model, tell the user which role failed. Do not switch to a stronger model on your own.
+
+A subagent has no thinking level of its own. For hard work, choose a stronger model and write a sharper brief.
+
+## Seats
+
+A seat is a run of another company's command-line tool, started with `run_command`. The runner prints the seat's final answer.
+
+```sh
+node ~/.gemini/config/plugins/flatpaper-stack/scripts/seat/seat-run.mjs <provider> <cwd> <model> <effort> <prompt-file> [read-only] [--agent <path>]
+```
+
+| Part | Value |
+|---|---|
+| `<provider>` | `claude` or `codex`, the part of the role value before the `/` |
+| `<cwd>` | Absolute path of the repository or worktree the seat works in |
+| `<model>` | The part after the `/`, or `default` for the tool's own setting |
+| `<effort>` | The part after the `:` |
+| `<prompt-file>` | Absolute path of the brief. Write it outside the repository, one file for each seat |
+| `read-only` | Pass it only for explorers, judges, and reviewers that only report. Without it the seat may write in `<cwd>`. `comment sicko` and `interrogate reviewers` are writers, so never pass it for them: `comment sicko` edits files in place, and `interrogate reviewers` write repros in their own worktree |
+| `--agent` | Where the work calls for an agent type, such as `comment-sicko`, the absolute path of that file in the plugin's `agents` folder. Panel members and workers take none |
+
+The brief's first line is `Read <path>/worker.md before anything else.`, as for a subagent. A seat knows nothing about this conversation, so the brief holds the goal, the task, and the file paths.
+
+- **Approval.** Antigravity may ask the user to approve each launch. That is one approval for each seat.
+- **Waiting.** Run the command and wait for it. Never detach it with `&`, `nohup`, or `setsid`, because the seat is then killed or its answer is lost.
+- **Parallel seats.** Start one `run_command` for each seat with a short `WaitMsBeforeAsync`, so each becomes a background task. Read each task's result when it finishes.
+- **Writers.** Give each writing seat its own Git worktree as `<cwd>` when another writer runs at the same time. A writing seat may be unable to commit, so review its diff and commit it yourself.
+- **Read-only.** A Codex read-only seat is sandboxed. A Claude read-only seat is held by Claude's own permission rules (`--permission-mode plan`), not by a filesystem sandbox.
+- **Tests.** A read-only seat may be unable to run tests that write files. For that, use a write seat in a throwaway detached worktree.
+- **Haiku.** A read-only Claude seat on `haiku` runs on Sonnet, because `--permission-mode plan` swaps the model. Do not offer `haiku` for a read-only role.
+- **Network.** A Codex seat has no network by default, so do not give one a task that needs `gh`.
+- **Limits.** A seat cannot use `invoke_subagent` or `send_message`. A role that needs them, or the `browser` subagent, runs as a subagent on the default in the table.
+- **Claude writers on Linux.** A Claude seat that may write needs `bwrap` and `socat` on `PATH`, and it exits 1 without them. Read-only Claude seats do not need them.
+
+### Answers, logs, and exit codes
+
+The answer is the command's standard output. For `brief.md`, the runner also writes `brief.seat.log` beside it, with the tool's progress and errors. A Codex seat writes `brief.answer.md` too. With `--agent`, that name includes the agent's name.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The answer is complete |
+| 2 | Bad arguments, or an outdated command-line tool rejected one |
+| 3 | The seat answered nothing twice |
+| Any other | The tool failed. Read the end of the `.seat.log` |
+
+If the tool is not installed, is not signed in, refuses the model or effort, or cannot start its sandbox, run the role on its default in the table and tell the user which role fell back and why. A seat that failed for another reason did not do its work, so say that and do not count it.
 
 ## Independent review
 
-A reviewer is always a fresh subagent that wrote none of the work under review. Prefer a model tier that did not write it. The `flash` and `pro` tiers are normally from one model family, so they can share blind spots. Report the review as `same-family review` and name the tier. A review by the agent that wrote the work never counts.
+A reviewer is always a fresh subagent or seat that wrote none of the work under review. When the settings name a reviewer from a model family that wrote none of it, prefer that one. In a list, take the first such entry for a role that needs one reviewer. Otherwise prefer a model tier that did not write the work. `inherit` is in the family of the model this chat runs on, and `flash` and `pro` are Gemini. A reviewer from the author's family can share its blind spots, so report that as `same-family review` and name the model. A review by the agent that wrote the work never counts.

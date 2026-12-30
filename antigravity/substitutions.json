@@ -73,16 +73,16 @@
       "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields; Codex seats are dropped"
     },
     {
-      "pattern": "with `isolation: \"worktree\"` when the output lives in the repo (a Codex runner gets its candidate's worktree as `<cwd>` instead), each",
+      "pattern": "with `isolation: \"worktree\"` when the output lives in the repo (a Codex or Antigravity runner gets its candidate's worktree as `<cwd>` instead), each",
       "files": "^skills/arena/SKILL\\.md$",
-      "replacement": "with `Workspace: branch` when the output lives in the repo, each",
+      "replacement": "with `Workspace: branch` when the output lives in the repo (a seat gets its candidate's worktree as `<cwd>` instead), each",
       "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
     },
     {
       "regex": "spawn one judge subagent from the `arena cross-judge pool` role.*?Tell the judge to read and score only\\. If no entry qualifies, skip the judge, pick the base alone in Phase D, and say so\\.",
       "files": "^skills/arena/SKILL\\.md$",
-      "replacement": "spawn one judge, a `self` subagent on the `arena cross-judge pool` role. Use a tier that no runner used when there is one, and report it as a same-family judge. Tell the judge to read and score only, and to change no files.",
-      "rationale": "one model family, so the judge differs by tier"
+      "replacement": "spawn one judge on the `arena cross-judge pool` role. Take an entry from a model family that ran no runner when the role names one. Otherwise use a tier that no runner used when there is one, and report it as a same-family judge. Tell the judge to read and score only, and to change no files.",
+      "rationale": "a judge is a subagent or a seat, as the role value says"
     },
     {
       "pattern": "via skill-creator + unslop",
@@ -235,10 +235,10 @@
       "rationale": "reads for both routes"
     },
     {
-      "pattern": "Spawn each Claude adversary as `general-purpose` and each Codex adversary as arena does. ",
+      "pattern": "Spawn each Claude adversary as `general-purpose` and each Codex or Gemini adversary as arena does. ",
       "files": "^skills/interrogate/SKILL\\.md$",
       "replacement": "",
-      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
+      "rationale": "arena already says how each kind of runner is spawned"
     },
     {
       "pattern": "Copy the scope's uncommitted changes into each worktree.",
@@ -307,10 +307,10 @@
       "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields; delegation is proportionate, because subagents spend the user's quota"
     },
     {
-      "pattern": " A Codex seat gets the session's own checkout as `<cwd>`, never a separate worktree.",
+      "pattern": " For a Codex or Antigravity seat, pass the session's own checkout as `<cwd>` to `<plugin>/scripts/seat/seat-run.mjs`.",
       "files": "^skills/no-comments/SKILL\\.md$",
-      "replacement": "",
-      "rationale": "Codex seats are dropped"
+      "replacement": " A seat gets the session's own checkout as `<cwd>`, never a separate worktree.",
+      "rationale": "seats are described once, in spawning.md"
     },
     {
       "pattern": " `why` is user-only, so don't invoke it.",
@@ -469,27 +469,21 @@
       "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
     },
     {
-      "pattern": "Lead with the reviewer's model on its own line (`reviewed by <model>`, plus `(same-family review)` when it was one)",
-      "files": "^skills/show-me-your-work/SKILL\\.md$",
-      "replacement": "Lead with the reviewer's model tier on its own line (`reviewed by <tier> (same-family review)`)",
-      "rationale": "one model family"
-    },
-    {
       "pattern": "Open a task list (`TaskCreate`) with one entry per phase before launching anything.",
       "files": "^skills/swarm/SKILL\\.md$",
       "replacement": "This is flatpaper-stack's swarm, which is separate from Antigravity's built-in `/swarm` command. Every worker spends the user's quota, so use the fewest workers that cover the task.\n\nOpen a checklist, per the Task list section of `../flatpaper-mode/SKILL.md`, with one entry per phase before launching anything.",
       "rationale": "no task tool is documented, so steps live in the checklist file that flatpaper-mode describes; delegation is proportionate, because subagents spend the user's quota"
     },
     {
-      "regex": "Take each from the resolved table per `\\.\\./flatpaper-mode/references/spawning\\.md`, unless the user names a model \\(.*?\\)\\. For a model race, name each arm's model up front\\. An arm on a Codex model runs as a Codex seat, per spawning\\.md\\.",
+      "regex": "Take each from the resolved table per `\\.\\./flatpaper-mode/references/spawning\\.md`, unless the user names a model \\(.*?\\)\\. For a model race, name each arm's model up front\\. Run a Codex arm with `<plugin>/scripts/seat/seat-run\\.mjs` per spawning\\.md\\.",
       "files": "^skills/swarm/SKILL\\.md$",
-      "replacement": "A model the user names wins. For a model race, name each arm's model up front.",
+      "replacement": "A model the user names wins. For a model race, name each arm's model up front. A role value with a `/` in it runs as a seat, per `../flatpaper-mode/references/spawning.md`.",
       "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
     },
     {
-      "regex": "A Claude worker is an Agent subagent.*?writes in its own checkout\\.",
+      "regex": "A Claude worker is an Agent subagent.*?writes in its own checkout\\. A Gemini worker runs as .*? when it edits files\\.",
       "files": "^skills/swarm/SKILL\\.md$",
-      "replacement": "Each worker is a `self` subagent on the step 3 model. Give a worker that edits files `Workspace: branch`, so each writes in its own checkout.",
+      "replacement": "Each worker is a `self` subagent on the step 3 model, or a seat when its role value has a `/`. Give a worker that edits files a checkout of its own, `Workspace: branch` for a subagent and a worktree as `<cwd>` for a seat.",
       "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
     },
     {
@@ -873,8 +867,8 @@
     {
       "pattern": "(labelled same-family when it was) or that Phase C skipped the judge",
       "files": "^skills/arena/SKILL\\.md$",
-      "replacement": "(labelled same-family)",
-      "rationale": "every arena runs a judge here, because the case for skipping it was a missing second vendor"
+      "replacement": "(labelled same-family when it was)",
+      "rationale": "every arena runs a judge here"
     },
     {
       "regex": "\\(user-only, so read (?:and follow )?(`[^`]+`)\\)",

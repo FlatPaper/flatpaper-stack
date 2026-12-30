@@ -20,7 +20,7 @@ after(() => rmSync(work, { recursive: true, force: true }));
 
 function copyOfRepo() {
   const root = mkdtempSync(join(work, "repo-"));
-  for (const path of ["skills", "agents", "antigravity", "scripts/build-antigravity.mjs", "models.json", ".claude-plugin", "LICENSE"]) cpSync(join(repo, path), join(root, path), { recursive: true });
+  for (const path of ["skills", "agents", "antigravity", "scripts/build-antigravity.mjs", "scripts/seat", "models.json", ".claude-plugin", "LICENSE"]) cpSync(join(repo, path), join(root, path), { recursive: true });
   return root;
 }
 
@@ -197,4 +197,40 @@ test("watch-pr runs from a writable copy and leaves the plugin folder alone", ()
   assert.ok(existsSync(entry) && existsSync(join(dirname(entry), "../bootstrap.ts")));
   assert.equal(run().split(" ")[0], entry);
   assert.equal(readdirSync(join(home, ".gemini/flatpaper-stack/tools")).length, 1);
+});
+
+test("the built seat runner is the source runner, and it loads with all its providers", () => {
+  execFileSync("diff", ["-r", join(repo, "scripts/seat"), join(built, "scripts/seat")]);
+  assert.deepEqual(readdirSync(join(built, "scripts")), ["seat"]);
+  const run = spawnSync("node", [join(built, "scripts/seat/seat-run.mjs")], { encoding: "utf8" });
+  assert.equal(run.status, 2);
+  assert.match(run.stderr, /providers: codex, claude, agy/);
+});
+
+test("a built seat takes the plugin's own agent file as --agent", () => {
+  const bin = mkdtempSync(join(work, "bin-"));
+  writeFileSync(join(bin, "claude"), '#!/bin/sh\ncat >/dev/null\necho \'{"is_error":false,"result":"ok"}\'\n');
+  chmodSync(join(bin, "claude"), 0o755);
+  const brief = join(bin, "brief.md");
+  writeFileSync(brief, "Review it.\n");
+  const out = execFileSync("node", [join(built, "scripts/seat/seat-run.mjs"), "claude", bin, "haiku", "low", brief, "read-only", "--agent", join(built, "agents/comment-sicko.md")], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: "utf8", stdio: "pipe" });
+  assert.equal(out, "ok");
+  assert.match(readFileSync(join(bin, "brief.comment-sicko.prompt.md"), "utf8"), /hate comments[\s\S]*\n---\nReview it\./i);
+});
+
+test("every line of the Mixed families preset names a role and a valid value", () => {
+  const read = (path) => readFileSync(join(built, "skills", path), "utf8");
+  const roles = [...read("flatpaper-mode/references/spawning.md").split("| Role | Model |")[1].split("\n\n")[0].matchAll(/^\| `([^`]+)` \|/gm)].map((m) => m[1]);
+  const preset = read("setup-flatpaper-stack/SKILL.md").match(/\*\*Mixed families\.\*\*[\s\S]*?```\n([\s\S]*?)```/)[1].trim().split("\n");
+  const value = /^(inherit|flash|pro|(claude\/(sonnet|opus|haiku|fable)|codex\/[\w.-]+):(low|medium|high|xhigh|max))$/;
+  for (const line of preset) {
+    const [role, values] = line.trim().split(": ");
+    assert.ok(roles.includes(role), `unknown role: ${line}`);
+    for (const one of values.split(", ")) assert.match(one, value, line);
+  }
+});
+
+test("vendor names stay forbidden outside the files that document seats", () => {
+  const said = problemsAfter((root) => appendFileSync(join(root, "skills/how/SKILL.md"), "\nUse Opus.\n"));
+  assert.match(said, /how\/SKILL\.md:\d+: leftover/);
 });

@@ -54,7 +54,7 @@ After the config is committed, a file the sync would still write at the pin bloc
 
 ## Antigravity build
 
-`node scripts/build-antigravity.mjs` reads `skills/` and `agents/` and writes the whole plugin to `dist/antigravity/`, which Git ignores. Edit the source, never the output.
+`node scripts/build-antigravity.mjs` reads `skills/`, `agents/`, and `scripts/seat/` and writes the whole plugin to `dist/antigravity/`, which Git ignores. Edit the source, never the output.
 
 | File | Holds |
 |---|---|

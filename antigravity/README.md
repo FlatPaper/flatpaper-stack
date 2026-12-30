@@ -16,6 +16,17 @@ use flatpaper-mode: fix the csv export dropping its last row. done means the 60k
 
 Ask "use flatpaper-help: which skill fits this?" for the full list.
 
+## Other vendors' models
+
+A role can also run on a Claude or Codex model, as a seat. A seat is one run of that vendor's command-line tool, started by the chat.
+
+- Install `claude` or `codex` and sign in. On Linux, a Claude seat that may write also needs `bwrap` and `socat` on `PATH`.
+- Ask "use the setup-flatpaper-stack skill" and pick **Mixed families**, which keeps coding on your chat's model and puts reviewers on Claude.
+- Antigravity asks you to approve each seat launch.
+- A seat spends the quota of that vendor's account.
+
+By default every role stays on the chat's model family.
+
 ## What to know
 
 - Your project's `AGENTS.md` or `GEMINI.md` wins over these skills.
