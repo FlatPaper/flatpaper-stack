@@ -5,6 +5,7 @@
   "models.json",
   "scripts/resolve-models.mjs",
   "scripts/seat/providers/agy.mjs",
+  "scripts/seat/providers/claude-login.mjs",
   "scripts/seat/providers/claude.mjs",
   "scripts/seat/providers/codex.mjs",
   "scripts/seat/providers/index.mjs",
