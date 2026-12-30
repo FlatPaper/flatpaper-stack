@@ -4,7 +4,7 @@ Follow this for every subagent spawn. A skill names a role, such as the `how exp
 
 ## Model
 
-The SessionStart hook puts the resolved model table in context. Use its role lines for every subagent spawn. If the table is missing because `models.md` sets `session hook: off` or the hook failed, run `node <plugin>/scripts/resolve-models.mjs` in Claude Code. Never read the models files directly. The layers are bundled `models.json`, user `~/.claude/flatpaper-stack/models.md`, and repo `.agents/models.md`, with the most specific usable line winning. If any entry is unusable, the whole line falls through to the next layer, so panel sizes stay intact.
+The SessionStart hook puts the resolved model table in context. Use its role lines for every subagent spawn. If the table is missing because `models.md` sets `session hook: off` or the hook failed, run `node <plugin>/scripts/resolve-models.mjs` in Claude Code. Claude Code, Codex, and Antigravity all read the same layers. Never read the models files directly. The layers are bundled `models.json`, user `~/.claude/flatpaper-stack/models.md`, and repo `.agents/models.md`, with the most specific usable line winning. If any entry is unusable, the whole line falls through to the next layer, so panel sizes stay intact.
 
 If the resolver cannot run, use `parent` for every role and say so.
 
@@ -16,7 +16,7 @@ A value is `<provider>/<model>:<effort>`, a list of them, or `parent:<effort>`. 
 - `gemini/<model>`: use an [Antigravity seat](#antigravity-seats).
 - A list runs one subagent per entry, so its length sets the fan-out.
 
-If a value's provider is missing or the spawn rejects it, use the role's default and say so. If the default's provider is missing too, use `parent` and say so, unless the skill says to skip the seat. A role that needs something only a Claude subagent has, such as MCP tools, messages through `SendMessage` while it runs, or its own wake-ups through `/loop` or `Monitor`, treats a `codex` or `gemini` value as missing.
+If a value cannot run, follow [When a seat cannot start](#when-a-seat-cannot-start). A role that needs something only a Claude subagent has, such as MCP tools, messages through `SendMessage` while it runs, or its own wake-ups through `/loop` or `Monitor`, treats a `codex` or `gemini` value as missing.
 
 ## Cross-family reviewer
 
@@ -29,6 +29,23 @@ A role that checks other agents' work lists its reviewers in order of preference
 The `pr critical reviewer`, `pr deep reviewer`, and `pr triage reviewer` roles list models in order of preference and skip the family rule. Steps 1 and 2 do not apply to them. Take the first entry whose model wrote none of the work under review. If every entry's model wrote some of it, take the first entry and report a same-model review that names the model. Step 3 still applies, so each review uses a fresh subagent and never the author. Other reviewer roles keep the cross-family rule.
 
 A model the user names (`sonnet`, `opus`, `haiku`, `fable`, or a Codex model) wins over all of this.
+
+## When a seat cannot start
+
+A seat cannot start when its tool is not installed or not signed in, refuses the model, or cannot start its sandbox. The same applies to a spawn that is rejected for its model. When a call is denied for its arguments, correct the call instead. Exit 3 from the runner counts as a seat that cannot start. An effort that the tool rejects is different: rerun at the highest effort it accepts and report the change.
+
+Use the role's bundled default, which is its value in the plugin's `models.json`. This is the one time to read that file. If that value just failed, cannot run, or is blocked by the repo's `providers:` line, use `parent`, with `Model override: <reason>` where the guard needs it. If `parent` is what failed, do not retry it. Report that the role did not run. Tell the user which role fell back and why. Where a skill says to skip the seat, skip it. A seat that failed for another reason did not do its work, so say that and do not count it.
+
+On Linux, a Claude seat that may write needs `bwrap` and `socat` on `PATH`, and it exits 1 without them. Read-only Claude seats do not need them.
+
+## Where main agents differ
+
+Claude Code, Codex, and Antigravity apply the same role table. These are the exceptions.
+
+- `parent` is the chat's own model.
+- Outside Claude Code, a read-only `claude/haiku` seat runs on Sonnet, because `--permission-mode plan` swaps the model.
+- `codex/matched` depends on the main agent. Claude Code picks the model at the parent's tier, Codex keeps the session's model, and Antigravity passes `default`.
+- Without the Claude CLI, bundled `claude/*` roles become `parent`. Claude Code runs them itself, so this applies only outside it.
 
 ## Bundled seats
 

@@ -69,7 +69,7 @@
     {
       "regex": "Run one runner per entry\\. A `parent`.*?say so\\. Spawn more runners",
       "files": "^skills/arena/SKILL\\.md$",
-      "replacement": "Run one runner per entry, each a `self` subagent on that entry's model. Spawn more runners",
+      "replacement": "Run one runner per entry, a `self` subagent for `parent` and a seat for any other value. Spawn more runners",
       "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields; Codex seats are dropped"
     },
     {
@@ -81,7 +81,7 @@
     {
       "regex": "spawn one judge subagent from the `arena cross-judge pool` role.*?Tell the judge to read and score only\\. If no entry qualifies, skip the judge, pick the base alone in Phase D, and say so\\.",
       "files": "^skills/arena/SKILL\\.md$",
-      "replacement": "spawn one judge on the `arena cross-judge pool` role. Take an entry from a model family that ran no runner when the role names one. Otherwise use a tier that no runner used when there is one, and report it as a same-family judge. Tell the judge to read and score only, and to change no files.",
+      "replacement": "spawn one judge on the `arena cross-judge pool` role. Take an entry from a model family that ran no runner when the role names one. Otherwise use a model that no runner used when there is one, and report it as a same-family judge. Tell the judge to read and score only, and to change no files.",
       "rationale": "a judge is a subagent or a seat, as the role value says"
     },
     {
@@ -303,7 +303,7 @@
     {
       "pattern": " The role takes one model. If its line lists several, use the first, because Comment Sicko edits files and two writers would collide.",
       "files": "^skills/no-comments/SKILL\\.md$",
-      "replacement": " Use `Workspace: inherit`, because it edits your working tree, and edit nothing yourself while it runs. For a diff with only a few comments, apply the rules in `../../agents/comment-sicko.md` yourself and say so.",
+      "replacement": " The role takes one model. If its line lists several, use the first, because Comment Sicko edits files and two writers would collide. A subagent uses `Workspace: inherit`, because it edits your working tree, and edit nothing yourself while it runs. For a diff with only a few comments, apply the rules in `../../agents/comment-sicko.md` yourself and say so.",
       "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields; delegation is proportionate, because subagents spend the user's quota"
     },
     {
@@ -335,12 +335,6 @@
       "files": "^skills/no-prose/SKILL\\.md$",
       "replacement": "such as `AGENTS.md` and `GEMINI.md`",
       "rationale": "project instruction files"
-    },
-    {
-      "pattern": "a separate judge model from another vendor",
-      "files": "^skills/no-prose/SKILL\\.md$",
-      "replacement": "a separate judge on another model tier",
-      "rationale": "one model family"
     },
     {
       "pattern": "Run 3 fresh isolated replicates per condition",
@@ -457,18 +451,6 @@
       "rationale": "transcripts sit in one folder per conversation, not per project; references/transcripts.md owns how to find them"
     },
     {
-      "pattern": "## Cross-model review of the trail",
-      "files": "^skills/show-me-your-work/SKILL\\.md$",
-      "replacement": "## Independent review of the trail",
-      "rationale": "one model family"
-    },
-    {
-      "pattern": "spawn a reviewer from the `trail reviewer` role, picked per **Cross-family reviewer** in `../flatpaper-mode/references/spawning.md`. Take its line from the resolved table per `../flatpaper-mode/references/spawning.md`.",
-      "files": "^skills/show-me-your-work/SKILL\\.md$",
-      "replacement": "spawn one `self` subagent on the `trail reviewer` role, per **Independent review** in `../flatpaper-mode/references/spawning.md`, and tell it to change no files.",
-      "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields"
-    },
-    {
       "pattern": "Open a task list (`TaskCreate`) with one entry per phase before launching anything.",
       "files": "^skills/swarm/SKILL\\.md$",
       "replacement": "This is flatpaper-stack's swarm, which is separate from Antigravity's built-in `/swarm` command. Every worker spends the user's quota, so use the fewest workers that cover the task.\n\nOpen a checklist, per the Task list section of `../flatpaper-mode/SKILL.md`, with one entry per phase before launching anything.",
@@ -543,7 +525,7 @@
     {
       "pattern": "Each owner is a local subagent (`Agent` with `isolation: \"worktree\"`) on the parent model at `high` effort, with the Agent `model` left unset even when the resolved table per `../references/spawning.md` gives the work a Codex role, because the root messages and probes its owners and a Codex seat can do neither.",
       "files": "^skills/flatpaper-mode/playbooks/autopilot-full\\.md$",
-      "replacement": "Each owner is a `flatpaper-agent` subagent with `Workspace: branch` and no `Model`, per `../references/spawning.md`. Tell the user how many owners the queue needs before you start, because each one spends quota.",
+      "replacement": "Each owner is a `flatpaper-agent` subagent with `Workspace: branch`, per `../references/spawning.md`, even when the role's value names another provider. Tell the user how many owners the queue needs before you start, because each one spends quota.",
       "rationale": "invoke_subagent takes TypeName, Workspace, and Model in place of the Agent tool's fields; delegation is proportionate, because subagents spend the user's quota"
     },
     {
@@ -615,7 +597,7 @@
     {
       "pattern": "**Spawn N parallel candidates** on different models",
       "files": "^skills/flatpaper-mode/playbooks/eval\\.md$",
-      "replacement": "**Spawn N parallel candidates** on different model tiers, after you tell the user how many runs the design needs,",
+      "replacement": "**Spawn N parallel candidates** on different models, after you tell the user how many runs the design needs,",
       "rationale": "delegation is proportionate, because subagents spend the user's quota"
     },
     {
@@ -889,11 +871,6 @@
       "regex": "Before you spawn, read `\\.\\./flatpaper-mode/references/spawning\\.md` in full and follow it for (?:each|the) spawn's model and effort\\.",
       "replacement": "Before you spawn, read `../flatpaper-mode/references/spawning.md` in full and follow it.",
       "rationale": "spawning.md sets the model; there is no effort per spawn"
-    },
-    {
-      "pattern": " from the resolved table per `../flatpaper-mode/references/spawning.md`",
-      "replacement": " per `../flatpaper-mode/references/spawning.md`",
-      "rationale": "the role table lives in spawning.md"
     },
     {
       "pattern": "Pick each subagent's reasoning level for the job, per the Subagents section.",

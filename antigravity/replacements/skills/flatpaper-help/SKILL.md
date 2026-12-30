@@ -16,12 +16,12 @@ Most flatpaper-stack skills are absent from your skill list, to keep it short. T
 ## Get set up
 
 1. Install per the plugin's README, then start a new conversation so the skills load.
-2. Optional: ask for the [setup-flatpaper-stack](../setup-flatpaper-stack/SKILL.md) skill. It picks a model for each kind of subagent. With a command-line tool from another model family installed, a role can run there as a seat.
+2. Optional: ask for the [setup-flatpaper-stack](../setup-flatpaper-stack/SKILL.md) skill. It picks a model for each kind of subagent, in the settings file that every main agent shares. A role on another command-line tool's model runs there as a seat.
 3. Start a real task: name flatpaper-mode, give a goal, and give a check that can pass or fail.
 
 To run a skill, name it in plain words, such as "use the recall skill on the login work". The `/` menu also lists the skills, and `/skills` browses them. Pick the entry that belongs to flatpaper-stack when a built-in command has the same name. `/swarm` is one: the built-in command is a different feature.
 
-If quota is the worry, say where it goes. Subagents and review panels use the most. The **Save quota** choice in setup moves roles to the `flash` tier. A small job needs no subagent at all, and flatpaper-mode says so.
+If quota is the worry, say where it goes. Subagents and review panels use the most. Setup can move roles to a cheaper model. A small job needs no subagent at all, and flatpaper-mode says so.
 
 ## Start a task
 
@@ -114,8 +114,8 @@ Principles are one-rule skills that flatpaper-mode reads and cites in its replie
 |---|---|
 | The mode stopped applying after a few turns | Name flatpaper-mode at the start of each task. |
 | A question got treated as the next step of the last task | Say "new task", or say the turn doesn't need the mode. |
-| A new model choice had no effect | Check `~/.gemini/flatpaper-stack/models.md` against the role table in `../flatpaper-mode/references/spawning.md`. A model named in the chat wins. |
-| Runs used more quota than expected | Say "do this one directly, no subagents", or pick **Save quota** in setup. |
+| A new model choice had no effect | Run the resolver in `../flatpaper-mode/references/spawning.md`. It reads `~/.claude/flatpaper-stack/models.md` and says which lines it skipped. A model named in the chat wins. |
+| Runs used more quota than expected | Say "do this one directly, no subagents", or ask setup to move roles to a cheaper model. |
 | A skill didn't load on its own | Most load only when the user names them or when flatpaper-mode opens them. |
 | Parallel agents overwrote each other | Give each writer its own worktree (`Workspace: branch`). |
 | An overnight run moved but finished nothing | Give it a check that can pass or fail, not a duration. |

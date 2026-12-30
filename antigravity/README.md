@@ -16,23 +16,22 @@ use flatpaper-mode: fix the csv export dropping its last row. done means the 60k
 
 Ask "use flatpaper-help: which skill fits this?" for the full list.
 
-## Other vendors' models
+## Models
 
-A role can also run on a Claude or Codex model, as a seat. A seat is one run of that vendor's command-line tool, started by the chat.
+Antigravity, Claude Code, and Codex share one role table and one settings file, `~/.claude/flatpaper-stack/models.md`. The same table applies whichever one is in charge. The flatpaper-mode spawning reference lists the exceptions under "Where main agents differ".
 
-- Install `claude` or `codex` and sign in. On Linux, a Claude seat that may write also needs `bwrap` and `socat` on `PATH`.
-- Ask "use the setup-flatpaper-stack skill" and pick **Mixed families**, which keeps coding on your chat's model and puts reviewers on Claude.
-- Antigravity asks you to approve each seat launch.
-- A seat spends the quota of that vendor's account.
-
-By default every role stays on the chat's model family.
+- A role set to `parent` runs as an Antigravity subagent on your chat's model.
+- A role set to a `claude`, `codex`, or `gemini` model runs as a seat, which is one run of that command-line tool. Antigravity asks you to approve each launch, and the seat spends that account's quota.
+- Some roles default to Claude. Install `claude` and sign in, or those roles run on your chat's model. On Linux, a Claude seat that may write also needs `bwrap` and `socat`.
+- A repository's `.agents/models.md` applies too.
+- Ask "use the setup-flatpaper-stack skill" to change a role. The change applies to all three.
 
 ## What to know
 
 - Your project's `AGENTS.md` or `GEMINI.md` wins over these skills.
 - Nothing blocks an action. The cleanup steps before a PR are instructions.
-- Subagents and review panels use the most quota. flatpaper-mode does small jobs directly. "Use the setup-flatpaper-stack skill" lets you move roles to a cheaper model tier.
-- Settings, handoff notes, and run records live in `~/.gemini/flatpaper-stack/`. An update replaces the plugin's own folder. Antigravity can ask before it writes there.
+- Subagents and review panels use the most quota. flatpaper-mode does small jobs directly. "Use the setup-flatpaper-stack skill" lets you move roles to a cheaper model.
+- Handoff notes and run records live in `~/.gemini/flatpaper-stack/`. An update replaces the plugin's own folder. Antigravity can ask before it writes there.
 - `watch-pr` needs Bun. `statechart` needs a recent Node, Bun, or Deno.
 
 This folder is generated. Change the source in the flatpaper-stack repository and build again.

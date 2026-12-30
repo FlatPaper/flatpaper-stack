@@ -18,7 +18,7 @@ if [ "${1:-}" = codex ]; then
   fi
   sed -e "s/flatpaper-stack:flatpaper-mode/\$flatpaper-stack:flatpaper-mode/g" \
     -e 's/CLAUDE\.md, AGENTS\.md/AGENTS.md/g' -e "s/call TaskList/use \`update_plan\`/" "$@"
-  set -- --codex-parent
+  set -- --outside-claude
 else
   plugin_root="$CLAUDE_PLUGIN_ROOT"
   cat "$plugin_root/hooks/session-start-context.md"

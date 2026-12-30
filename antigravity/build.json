@@ -47,21 +47,18 @@
     },
     {
       "regex": "[Cc]laude|CLAUDE|[Aa]nthropic|skill-creator",
-      "except": "^(scripts/seat/.*|README\\.md|skills/flatpaper-mode/references/spawning\\.md|skills/setup-flatpaper-stack/SKILL\\.md)$"
+      "except": "^(scripts/.*|models\\.json|README\\.md|skills/flatpaper-mode/references/spawning\\.md|skills/setup-flatpaper-stack/SKILL\\.md)$"
     },
     {
       "regex": "flatpaper-stack:[a-z]|(^|[ `])/loop\\b"
     },
     {
       "regex": "[Cc]odex|model-seats|\\b([Ss]onnet|[Oo]pus|[Hh]aiku|[Ff]able)\\b|\\b[Gg][Pp][Tt][- ]?\\d",
-      "except": "^(scripts/seat/.*|README\\.md|skills/flatpaper-mode/references/spawning\\.md|skills/setup-flatpaper-stack/SKILL\\.md)$"
+      "except": "^(scripts/.*|models\\.json|README\\.md|skills/flatpaper-mode/references/spawning\\.md|skills/setup-flatpaper-stack/SKILL\\.md)$"
     },
     {
-      "regex": "\\bhooks?\\b|delegation guard|models\\.json|resolve-models|resolved table|user-only|reasoning level|artifact-d",
-      "except": "^scripts/seat/"
-    },
-    {
-      "regex": "[Cc]ross-(family|model)|another vendor"
+      "regex": "\\bhooks?\\b|delegation guard|user-only|reasoning level|artifact-d",
+      "except": "^(scripts/.*|models\\.json|skills/setup-flatpaper-stack/SKILL\\.md)$"
     }
   ],
   "allowed": [
@@ -79,6 +76,11 @@
       "path": "LICENSE",
       "text": "pstack-claude",
       "why": "attribution the license needs"
+    },
+    {
+      "path": "skills/flatpaper-help/SKILL.md",
+      "text": "~/.claude/flatpaper-stack/models.md",
+      "why": "the settings file all main agents share"
     }
   ],
   "replacements": {
@@ -95,8 +97,8 @@
       "source": "8ef9b982e5f025ca30920f64a0ca320c05716aefe88c570fd0951b83ee888317"
     },
     "skills/flatpaper-mode/references/spawning.md": {
-      "why": "Antigravity's spawn call, agent types, a model for each role, and seats for other vendors' models.",
-      "source": "920aa5aa6fb2d4f2d80f600886ea45e9571690dbd5b4810da9508148805c4368"
+      "why": "Antigravity's spawn call, agent types, and how each value in the shared role table runs here.",
+      "source": "f5c66489dc5a1c2d4a969afa7c6c3099166887e7c0dd7c54f1e62be350640c5b"
     },
     "skills/flatpaper-mode/references/transcripts.md": {
       "why": "The one place that says where Antigravity keeps transcripts.",
@@ -111,8 +113,8 @@
       "source": "d955603be6cc0e8b8ffcec722f635192b2261410b1f2929abea94480e47eb5d4"
     },
     "skills/setup-flatpaper-stack/SKILL.md": {
-      "why": "Chooses a model tier or a seat for each role. There is no resolver or session hook to set up.",
-      "source": "5e5365fbc359bb0fc33559f17ae9650bc13cf2ab0d65c389c78fae7b7d8ef070"
+      "why": "Edits the shared settings file with Antigravity's tools. There is no session hook or budget to set up.",
+      "source": "69c46d02ecbd198d6cf51dab7ac0e4b987cc31b2c0d6d276539875c0fea11ce7"
     }
   }
 }

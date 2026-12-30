@@ -252,7 +252,7 @@ function main() {
   } else if (action.kind === "grep") {
     if (action.path == null || statSync(targetPath(cwd, action.path)).isDirectory()) reason = LOOKUP_REASON;
   } else if (action.kind === "spawn") {
-    const { table } = loadModelTable({ cwd, home: homedir(), codexParent: isCodex });
+    const { table } = loadModelTable({ cwd, home: homedir(), outsideClaude: isCodex });
     reason = agentDenyReason(action, table, isCodex);
   }
   if (reason) console.log(JSON.stringify({ hookSpecificOutput: {

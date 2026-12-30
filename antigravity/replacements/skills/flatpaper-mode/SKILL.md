@@ -56,7 +56,7 @@ The remaining triggers live only here:
 
 Record a delegated step that you did yourself as `done directly: <reason>`. Do not spawn a second agent to redo work that one agent already returned with evidence.
 
-**How to spawn.** Before your first spawn, read `references/spawning.md` in full and follow it for every spawn. It holds the call shape, the agent types, the model for each role, and how to run a role as a seat when the settings give it one.
+**How to spawn.** Before your first spawn, read `references/spawning.md` in full and follow it for every spawn. It says how to print the role table, which you run once, and how each value runs, as a subagent or as a seat.
 
 **What you keep.** You own every subagent's work. Review its diff, run the verification yourself, and write your own summary. The chat running the playbook writes briefs, commits, and PR text.
 

@@ -20,7 +20,7 @@ after(() => rmSync(work, { recursive: true, force: true }));
 
 function copyOfRepo() {
   const root = mkdtempSync(join(work, "repo-"));
-  for (const path of ["skills", "agents", "antigravity", "scripts/build-antigravity.mjs", "scripts/seat", "models.json", ".claude-plugin", "LICENSE"]) cpSync(join(repo, path), join(root, path), { recursive: true });
+  for (const path of ["skills", "agents", "antigravity", "scripts/build-antigravity.mjs", "scripts/seat", "scripts/resolve-models.mjs", "scripts/stamp-models.mjs", "models.json", ".claude-plugin", "LICENSE"]) cpSync(join(repo, path), join(root, path), { recursive: true });
   return root;
 }
 
@@ -146,11 +146,6 @@ test("a misspelled agent tool fails, because it can hang the subagent", () => {
   assert.match(said, /unknown tool read_files/);
 });
 
-test("a role in models.json with no Antigravity model fails", () => {
-  const said = problemsAfter((root) => edit(root, "antigravity/replacements/skills/flatpaper-mode/references/spawning.md", "| `bug-fix` | inherit |\n", ""));
-  assert.match(said, /no model for the bug-fix role/);
-});
-
 test("resume finds the note that pause writes under ~/.gemini", () => {
   const home = mkdtempSync(join(work, "home-"));
   const notes = join(home, ".gemini/flatpaper-stack/handoffs");
@@ -201,7 +196,7 @@ test("watch-pr runs from a writable copy and leaves the plugin folder alone", ()
 
 test("the built seat runner is the source runner, and it loads with all its providers", () => {
   execFileSync("diff", ["-r", join(repo, "scripts/seat"), join(built, "scripts/seat")]);
-  assert.deepEqual(readdirSync(join(built, "scripts")), ["seat"]);
+  assert.deepEqual(readdirSync(join(built, "scripts")), ["resolve-models.mjs", "seat", "stamp-models.mjs"]);
   const run = spawnSync("node", [join(built, "scripts/seat/seat-run.mjs")], { encoding: "utf8" });
   assert.equal(run.status, 2);
   assert.match(run.stderr, /providers: codex, claude, agy/);
@@ -218,16 +213,27 @@ test("a built seat takes the plugin's own agent file as --agent", () => {
   assert.match(readFileSync(join(bin, "brief.comment-sicko.prompt.md"), "utf8"), /hate comments[\s\S]*\n---\nReview it\./i);
 });
 
-test("every line of the Mixed families preset names a role and a valid value", () => {
-  const read = (path) => readFileSync(join(built, "skills", path), "utf8");
-  const roles = [...read("flatpaper-mode/references/spawning.md").split("| Role | Model |")[1].split("\n\n")[0].matchAll(/^\| `([^`]+)` \|/gm)].map((m) => m[1]);
-  const preset = read("setup-flatpaper-stack/SKILL.md").match(/\*\*Mixed families\.\*\*[\s\S]*?```\n([\s\S]*?)```/)[1].trim().split("\n");
-  const value = /^(inherit|flash|pro|(claude\/(sonnet|opus|haiku|fable)|codex\/[\w.-]+):(low|medium|high|xhigh|max))$/;
-  for (const line of preset) {
-    const [role, values] = line.trim().split(": ");
-    assert.ok(roles.includes(role), `unknown role: ${line}`);
-    for (const one of values.split(", ")) assert.match(one, value, line);
+test("the built plugin prints the same role table as the repo, for every main agent", () => {
+  const home = mkdtempSync(join(work, "home-"));
+  const bin = join(home, "bin");
+  mkdirSync(bin);
+  const tool = (name) => { writeFileSync(join(bin, name), "#!/bin/sh\nexit 0\n"); chmodSync(join(bin, name), 0o755); };
+  for (const name of ["claude", "codex", "bwrap"]) tool(name);
+  mkdirSync(join(home, ".claude/flatpaper-stack"), { recursive: true });
+  writeFileSync(join(home, ".claude/flatpaper-stack/models.md"), "bug-fix: gemini/gemini-4-neon:high\nhow explorer: codex/default:low\nhardest tasks: claude/opus:max\n");
+  const table = (root, ...flags) => execFileSync(process.execPath, [join(root, "scripts/resolve-models.mjs"), ...flags], { cwd: home, env: { HOME: home, PATH: bin }, encoding: "utf8" });
+  const claudeMain = table(repo);
+  assert.match(claudeMain, /^bug-fix: gemini\/gemini-4-neon:high  \[user\]$/m);
+  assert.match(claudeMain, /^comment sicko: claude\/sonnet:medium  \[bundled\]$/m);
+  for (const root of [repo, built]) {
+    assert.equal(table(root), claudeMain);
+    assert.equal(table(root, "--outside-claude"), claudeMain, "Codex and Antigravity");
   }
+  rmSync(join(bin, "claude"));
+  const without = table(built, "--outside-claude");
+  assert.equal(without, table(repo, "--outside-claude"));
+  assert.match(without, /^comment sicko: parent:medium  \[bundled\]$/m);
+  assert.match(without, /^skipped hardest tasks: claude\/opus:max .*needs the Claude CLI on PATH$/m);
 });
 
 test("vendor names stay forbidden outside the files that document seats", () => {

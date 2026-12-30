@@ -19,7 +19,7 @@ Use this mapping when a shared skill names a Claude Code tool. On Codex, follow 
 
 ## Model routing
 
-Use the resolved role table printed by `SessionStart`. If the hook is off, run `node <plugin>/scripts/resolve-models.mjs --codex-parent` from the project. Bundled `claude/*` entries become `parent` at the same effort. User and repo lines that use `claude/*` still require `claude` on `PATH`. Keep the existing user model file at `~/.claude/flatpaper-stack/models.md` and repo overrides at `.agents/models.md` when you run setup from Codex. Check the `claude` CLI for supported aliases and skip any alias you cannot confirm.
+Use the resolved role table printed by `SessionStart`. If the hook is off, run `node <plugin>/scripts/resolve-models.mjs --outside-claude` from the project. The table is the same one Claude Code reads. `claude/*` entries require `claude` on `PATH`. Without it, or when a repo's `providers:` line leaves out `claude`, bundled `claude/*` entries become `parent` at the same effort. Keep the existing user model file at `~/.claude/flatpaper-stack/models.md` and repo overrides at `.agents/models.md` when you run setup from Codex. Check the `claude` CLI for supported aliases and skip any alias you cannot confirm.
 
 This table replaces each skill's provider dispatch instructions, including those in `arena` and `swarm`.
 
@@ -29,6 +29,8 @@ This table replaces each skill's provider dispatch instructions, including those
 | `parent` | Use `spawn_agent` with `model` unset so the delegate inherits the session's Codex model. Apply the role's `reasoning_effort` if the tool exposes it. |
 | `claude/<alias>` | Use the bundled [Claude seat](spawning.md#claude-seats-outside-claude-code). |
 | `gemini/<model>` | Use the bundled [Antigravity seat](spawning.md#antigravity-seats). |
+
+If a seat or a `spawn_agent` call cannot start, follow [When a seat cannot start](spawning.md#when-a-seat-cannot-start).
 
 For roles that require read-only access, such as Explore and `how explorer`, follow [Run a seat](spawning.md#run-a-seat) with `read-only`. `spawn_agent` has no read-only option. Use the `codex` provider for `codex/*` and `parent`, and the `agy` provider for `gemini/*`. For `parent` and `codex/matched`, pass the session model when known and `default` otherwise. For `codex/default`, pass `default`.
 

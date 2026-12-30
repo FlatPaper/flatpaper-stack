@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const USAGE = "usage: node scripts/build-antigravity.mjs [--accept <source path>]...";
 const INSTALLED = "~/.gemini/config/plugins/flatpaper-stack/";
+const SOURCES = ["skills", "agents", "scripts/seat", "scripts/resolve-models.mjs", "scripts/stamp-models.mjs", "models.json"];
 const DESCRIPTION_LIMIT = 1024;
 const BODY_LIMIT = 24_000;
 const AGENT_TOOLS = new Set(["read_file", "write_file", "edit_file", "search_web", "run_command", "manage_task", "schedule", "call_mcp_tool", "list_resources", "read_resource", "invoke_subagent", "define_subagent", "send_message", "manage_subagents", "ask_question", "generate_image"]);
@@ -30,7 +31,7 @@ function walk(root, dir) {
 }
 
 function readTree(root, dirs) {
-  const paths = dirs.flatMap((dir) => (existsSync(join(root, dir)) ? walk(root, dir) : [])).sort();
+  const paths = dirs.flatMap((dir) => (!existsSync(join(root, dir)) ? [] : statSync(join(root, dir)).isDirectory() ? walk(root, dir) : [dir])).sort();
   return new Map(paths.map((path) => {
     const full = join(root, path);
     return [path, { bytes: readFileSync(full), executable: (statSync(full).mode & 0o100) !== 0 }];
@@ -72,7 +73,7 @@ function applyRules(rules, path, text, hits) {
 
 export function derive(root) {
   const config = loadConfig(root);
-  const source = readTree(root, ["skills", "agents", "scripts/seat"]);
+  const source = readTree(root, SOURCES);
   const replacements = readTree(join(root, "antigravity/replacements"), ["skills", "agents"]);
   const problems = [];
   const output = new Map();
@@ -183,9 +184,6 @@ function checkOutput({ config, source, output, roles }) {
     }
   }
   for (const allow of config.allowed) if (!usedAllows.has(allow)) problems.push(`${allow.path}: allowed text is no longer there: ${allow.text}`);
-
-  const spawning = output.get("skills/flatpaper-mode/references/spawning.md")?.bytes.toString("utf8") ?? "";
-  for (const role of roles) if (!spawning.includes(`| \`${role}\` |`)) problems.push(`spawning.md: no model for the ${role} role`);
   return problems;
 }
 
@@ -211,7 +209,7 @@ export function accept(root, path) {
   if (replaced) {
     replaced.source = existsSync(source) ? sha256(readFileSync(source)) : null;
     writeConfig(root, "build.json", build);
-  } else if (/^(skills|agents|scripts\/seat)\//.test(path) && existsSync(source) && !isExcluded(build.exclude, path)) {
+  } else if (SOURCES.some((entry) => path === entry || path.startsWith(`${entry}/`)) && existsSync(source) && !isExcluded(build.exclude, path)) {
     copied.add(path);
   } else if (!known) {
     throw new BuildError([`${path}: not a source file, a replacement, or a path in copied.json`]);
