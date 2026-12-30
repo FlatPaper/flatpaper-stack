@@ -13,8 +13,8 @@ const usage = "Usage: seat-run.mjs <provider> <cwd> <model|default> <effort> <pr
 const brief = "Inspect the project.\n";
 const answer = "Final answer.\n";
 
-function fixture(t, { emptyRuns = 0, promptName = "brief draft.md", stderr = "Codex stderr\n", claudeRuns } = {}) {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), "flatpaper-seat-")));
+function fixture(t, { emptyRuns = 0, promptName = "brief draft.md", stderr = "Codex stderr\n", claudeRuns, root = tmpdir() } = {}) {
+  const home = realpathSync(mkdtempSync(join(root, "flatpaper-seat-")));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const bin = join(home, "bin");
   mkdirSync(bin);
@@ -335,8 +335,19 @@ const success = { status: "SUCCESS", response: answer, denied_actions: null };
 const wallMissing = spawnSync("bwrap", ["--ro-bind", "/", "/", "--overlay-src", "/etc", "--tmp-overlay", "/etc", "true"], { encoding: "utf8" });
 const walled = { skip: wallMissing.status !== 0 && `bubblewrap 0.11 cannot start here: ${wallMissing.error?.message ?? wallMissing.stderr}`, timeout: 20000 };
 
+// The wall replaces /tmp, so only a home outside it shows whether the rest of the host is read-only.
+function walledFixture(t) {
+  const f = fixture(t, { root: "/var/tmp" });
+  mkdirSync(join(f.home, "briefs"));
+  renameSync(f.prompt, join(f.home, "briefs/brief draft.md"));
+  f.prompt = f.args[4] = join(f.home, "briefs/brief draft.md");
+  f.stem = f.prompt.slice(0, -".md".length);
+  f.log = `${f.stem}.seat.log`;
+  return f;
+}
+
 function agyFixture(t, runs) {
-  const f = fixture(t);
+  const f = walledFixture(t);
   const bin = join(f.home, "bin");
   for (const command of ["bwrap", "git"]) {
     const { stdout } = spawnSync("/bin/sh", ["-c", `command -v ${command}`], { encoding: "utf8" });
@@ -438,6 +449,7 @@ for (const [mode, model] of [["write", "gemini-test"], ["read-only", "default"]]
     assert.deepEqual([result.status, result.stdout], [0, answer], result.stderr);
     const [{ wrote, reached }] = f.calls();
     assert.ok(wrote.includes(join(state, "new")) && wrote.includes("/tmp/flatpaper-agy-escaped"), "agy needs private state and temp folders");
+    assert.ok(!wrote.includes(join(f.home, "sibling/new")), "the host outside the workspace is read-only");
     const created = mode === "write" ? { [join(f.cwd, "new")]: "escaped" } : {};
     assert.deepEqual([snapshot(f.home), snapshot(elsewhere)], [{ ...before[0], ...created }, before[1]]);
     assert.deepEqual([existsSync(plugin), existsSync("/tmp/flatpaper-agy-escaped")], [false, false]);
@@ -536,7 +548,7 @@ const reversed = text => [...text].reverse().join("");
 
 /** `renewal` is the credentials file the stub leaves behind when it runs outside the wall. */
 function claudeFixture(t, runs, { credentials = login("old", hour), renewal } = {}) {
-  const f = fixture(t);
+  const f = walledFixture(t);
   const bin = join(f.home, "bin");
   for (const command of ["bwrap", "git"]) {
     const { stdout } = spawnSync("/bin/sh", ["-c", `command -v ${command}`], { encoding: "utf8" });
@@ -589,8 +601,8 @@ const claudeSuccess = { is_error: false, result: answer };
 
 /** Neither token may reach the seat's arguments, its log, or the files beside the brief. */
 function assertNoTokens(f, result) {
-  const visible = [result.stdout, result.stderr, ...["bwrap.argv", "brief draft.seat.log", "brief draft.prompt.md"]
-    .map(name => join(f.home, name)).filter(existsSync).map(path => readFileSync(path, "utf8")), JSON.stringify(f.calls().map(call => call.argv))];
+  const visible = [result.stdout, result.stderr, ...[join(f.home, "bwrap.argv"), f.log, `${f.stem}.prompt.md`]
+    .filter(existsSync).map(path => readFileSync(path, "utf8")), JSON.stringify(f.calls().map(call => call.argv))];
   assert.doesNotMatch(visible.join("\n"), /(access|refresh)-(old|new|other)/);
 }
 
@@ -615,6 +627,7 @@ test("a writing Claude seat changes its project and nothing else", walled, (t) =
   assert.ok(stdin.startsWith("`.git` is read-only, so leave your changes uncommitted.\n\n") && stdin.endsWith(brief), stdin);
   assert.deepEqual(JSON.parse(argv.at(-1)), { permissions: { blockWritesOutsideWorkingDirectories: true } });
   assert.ok(wrote.includes(join(f.config, "new")), "claude needs a private state folder");
+  assert.ok(!wrote.includes(join(f.home, "sibling/new")), "the host outside the workspace is read-only");
   const after = snapshot(f.home);
   delete after[join(f.home, "bwrap.argv")];
   assert.deepEqual(after, { ...before, [join(f.cwd, "new")]: "escaped" });
@@ -737,6 +750,27 @@ test("a writing Claude seat refuses a workspace that overlaps its config, or a l
   assertNoTokens(f, broken);
   assert.deepEqual(f.calls(), []);
 });
+
+test("a writing Claude seat refuses a workspace that overlaps CLAUDE_CONFIG_DIR", walled, (t) => {
+  const f = claudeFixture(t, [{ stdout: claudeSuccess }]);
+  const custom = join(f.home, "other-config");
+  mkdirSync(join(custom, "projects"), { recursive: true });
+  f.options.env.CLAUDE_CONFIG_DIR = custom;
+  const result = f.run(["claude", join(custom, "projects"), "default", "low", f.prompt]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /cannot write to a workspace that overlaps/);
+  assert.deepEqual(f.calls(), []);
+});
+
+for (const provider of ["BEDROCK", "VERTEX"]) {
+  test(`a writing Claude seat on ${provider} leaves the claude.ai login alone`, walled, (t) => {
+    const f = claudeFixture(t, [{ stdout: claudeSuccess }], { credentials: login("old", -hour) });
+    f.options.env[`CLAUDE_CODE_USE_${provider}`] = "1";
+    const result = f.run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual([f.calls()[0].token, f.renewals()], [null, []]);
+  });
+}
 
 for (const [label, bwrap, expected] of [
   ["is missing", undefined, /a Claude seat that may write needs the Claude CLI \(claude\) inside bubblewrap 0\.11 or later, on Linux only: bwrap is not on PATH\n/],
