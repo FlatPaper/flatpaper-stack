@@ -1,6 +1,6 @@
 {
   "name": "flatpaper-stack",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "FlatPaper's agent workflow for checkable goals, verified changes, and a record of decisions. Adapted from poteto's pstack.",
   "author": {
     "name": "FlatPaper"
