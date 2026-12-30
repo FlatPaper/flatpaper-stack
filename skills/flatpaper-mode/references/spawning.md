@@ -150,11 +150,13 @@ On Linux, the runner starts the whole `claude` process of a write seat inside bu
 A refresh token works once, so a renewal inside a private copy could sign you out. The seat never holds one.
 
 - `.credentials.json` reads as empty inside the seat, MCP server logins included. So does every Anthropic profile credentials file that holds a refresh token.
-- The runner refuses a write seat that would sign in with such a profile, which is how a Claude Console sign-in without an API key is stored. Set `ANTHROPIC_API_KEY`, or unset `ANTHROPIC_PROFILE` and run `claude auth login`.
+- The runner refuses a write seat when `ANTHROPIC_PROFILE` names such a profile. A Claude Console sign-in without an API key is stored this way. Set `ANTHROPIC_API_KEY`, or unset `ANTHROPIC_PROFILE` and run `claude auth login`.
+- Without `ANTHROPIC_PROFILE`, a seat that would fall back to such a profile starts without a token, and the runner prints a hint. Claude may sign in another way, such as `apiKeyHelper`, a saved API key, or Bedrock in settings. If it cannot, set `ANTHROPIC_API_KEY` or run `claude auth login`.
+- Claude apps gateway logins appear to be stored in `.credentials.json` too, so such a seat starts signed out.
 - The runner also refuses a write seat when it cannot hide one of these files, because the file sits outside the private copies.
 - With a claude.ai login, the runner passes only the access token, as `CLAUDE_CODE_OAUTH_TOKEN`. Commands and hooks in the seat can read it.
 - The runner passes no token when a cloud provider, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`, the federation variables, or an active federation profile selects the credential. See [authentication precedence](https://code.claude.com/docs/en/authentication#authentication-precedence).
-- When the access token expires within 10 minutes, the runner first runs one small `claude -p` request outside the wall, with no tools and no customizations, so Claude Code can renew it. If the token is still expired, the runner prints a hint to run `claude` once and starts the seat without a token. Claude reports whether it can sign in another way.
+- When the access token expires within 10 minutes, the runner first runs one small `claude -p` request outside the wall, with no tools and no customizations, so Claude Code can renew it. If the token is still expired, the runner prints a hint and starts the seat without a token. Claude reports whether it can sign in another way.
 - A seat cannot renew its token. A seat that runs past the expiry time fails.
 
 The runner reads these choices from its environment and the profile files. It does not read `apiKeyHelper` or the `env` block in settings files.

@@ -12,7 +12,7 @@ const RENEW_ARGS = ["-p", "--safe-mode", "--tools", "", "--setting-sources", "us
   "--no-session-persistence", "--model", "haiku"];
 const SIGN_IN = "run `claude` once and sign in";
 
-/** @param {string} file @returns {{ accessToken?: string; expiresAt: number } | undefined} the claude.ai login in a credentials file */
+/** @param {string} file @returns {{ accessToken?: string; expiresAt: number } | undefined} */
 function readLogin(file) {
   if (!existsSync(file)) return undefined;
   let login;
@@ -23,7 +23,7 @@ function readLogin(file) {
   return { accessToken: login.accessToken, expiresAt: Number(login.expiresAt) || 0 };
 }
 
-/** @param {string} file @returns {any} undefined when there is no JSON to read */
+/** @param {string} file @returns {any} */
 function readJson(file) {
   try { return JSON.parse(readFileSync(file, "utf8")); }
   catch { return undefined; }
@@ -66,7 +66,7 @@ export function readProfiles(folders, env) {
 
 /** @param {NodeJS.ProcessEnv} env */
 function outranksProfiles(env) {
-  return ["BEDROCK", "VERTEX", "FOUNDRY", "MANTLE", "ANTHROPIC_AWS"].some(name => /^(1|true|yes|on)$/i.test(env[`CLAUDE_CODE_USE_${name}`] ?? ""))
+  return ["BEDROCK", "VERTEX", "FOUNDRY", "MANTLE", "ANTHROPIC_AWS", "ANTHROPIC_GOOGLE_CLOUD"].some(name => /^(1|true|yes|on)$/i.test(env[`CLAUDE_CODE_USE_${name}`] ?? ""))
     || Boolean(env.ANTHROPIC_AUTH_TOKEN || env.ANTHROPIC_API_KEY || env.CLAUDE_CODE_OAUTH_TOKEN);
 }
 
@@ -97,8 +97,8 @@ export function loginFiles(folders) {
   return folders.map(folder => join(folder, ".credentials.json")).filter(file => existsSync(file));
 }
 
-/** @param {string} file @param {NodeJS.ProcessEnv} env @returns {string | undefined} the current claude.ai access token */
-function loginToken(file, env) {
+/** @param {string} file @param {NodeJS.ProcessEnv} env @param {boolean} hintIfExpired @returns {string | undefined} */
+function loginToken(file, env, hintIfExpired) {
   let login = readLogin(file);
   if (!login) return undefined;
   if (login.expiresAt <= Date.now() + RENEW_WITHIN_MS) {
@@ -107,7 +107,7 @@ function loginToken(file, env) {
   }
   if (login?.accessToken && login.expiresAt > Date.now()) return login.accessToken;
   // The seat may still sign in another way that only Claude can see, such as `apiKeyHelper`.
-  console.error(`hint: the claude.ai login has expired and could not be renewed; if the seat cannot sign in, ${SIGN_IN}`);
+  if (hintIfExpired) console.error(`hint: the claude.ai login has expired and could not be renewed; if the seat cannot sign in, ${SIGN_IN}`);
   return undefined;
 }
 
@@ -121,9 +121,11 @@ export function accessToken(folder, env, profile) {
   if (outranksProfiles(env)) return undefined;
   const named = Boolean(env.ANTHROPIC_PROFILE);
   const federated = Boolean(env.ANTHROPIC_FEDERATION_RULE_ID && env.ANTHROPIC_ORGANIZATION_ID);
-  const token = named || federated || profile.federation ? undefined : loginToken(join(folder, ".credentials.json"), env);
+  const token = named || federated || profile.federation ? undefined : loginToken(join(folder, ".credentials.json"), env, !profile.renewable);
   if (!token && profile.renewable && (named || !federated)) {
-    throw new Error(`a Claude seat that may write cannot sign in with the Anthropic profile "${profile.name}", because a renewal inside the wall would be lost and could sign you out; set ANTHROPIC_API_KEY, or unset ANTHROPIC_PROFILE and run \`claude auth login\``);
+    if (named) throw new Error(`a Claude seat that may write cannot sign in with the Anthropic profile "${profile.name}", because a renewal inside the wall would be lost and could sign you out; set ANTHROPIC_API_KEY, or unset ANTHROPIC_PROFILE and run \`claude auth login\``);
+    // As above, `apiKeyHelper`, a saved API key, or settings may still sign the seat in.
+    console.error(`hint: the login of the Anthropic profile "${profile.name}" is hidden from the seat; if the seat cannot sign in, set ANTHROPIC_API_KEY or run \`claude auth login\``);
   }
   return token;
 }

@@ -729,27 +729,40 @@ function writeProfile(root, { name = "default", type = "user_oauth", refresh = "
 
 const anthropicFolder = f => join(f.home, ".config/anthropic");
 
+test("a writing Claude seat does not start when ANTHROPIC_PROFILE names a Console profile", walled, (t) => {
+  const f = claudeFixture(t, [{ stdout: claudeSuccess }]);
+  writeProfile(anthropicFolder(f), { name: "work" });
+  f.options.env.ANTHROPIC_PROFILE = "work";
+  const result = f.run();
+  assert.deepEqual([result.status, result.stdout], [1, ""]);
+  assert.match(result.stderr, /cannot sign in with the Anthropic profile "work".*run `claude auth login`\n/);
+  assert.deepEqual(f.calls(), []);
+  assertNoTokens(f, result);
+});
+
 for (const [label, credentials, set] of [
-  ["a Console sign-in is the only login", null, f => writeProfile(anthropicFolder(f))],
-  ["the claude.ai login cannot be renewed", login("old", -hour), f => writeProfile(anthropicFolder(f))],
-  ["ANTHROPIC_PROFILE names a Console profile", login("old", hour), f => {
-    writeProfile(anthropicFolder(f), { name: "work" });
-    f.options.env.ANTHROPIC_PROFILE = "work";
-  }],
+  ["a Console sign-in is the only stored login", null, f => writeProfile(anthropicFolder(f))],
+  ["the claude.ai login cannot be renewed beside a Console profile", login("old", -hour), f => writeProfile(anthropicFolder(f))],
   ["the active profile of a moved config folder is a Console sign-in", null, f => {
     const moved = join(f.home, "moved");
-    writeProfile(moved, { name: "work" });
+    const file = writeProfile(moved, { name: "work" });
     writeFileSync(join(moved, "active_config"), "work\n");
     f.options.env.ANTHROPIC_CONFIG_DIR = moved;
+    return file;
   }],
 ]) {
-  test(`a writing Claude seat does not start when ${label}`, walled, (t) => {
-    const f = claudeFixture(t, [{ stdout: claudeSuccess }], { credentials });
-    set(f);
+  test(`a writing Claude seat starts without a token and hints once when ${label}`, walled, (t) => {
+    const run = { stdout: claudeSuccess };
+    const f = claudeFixture(t, [run], { credentials });
+    run.reads = [set(f)];
+    const fake = join(f.home, "bin/claude");
+    writeFileSync(fake, readFileSync(fake, "utf8").replace(JSON.stringify([{ stdout: claudeSuccess }]), JSON.stringify([run])));
     const result = f.run();
-    assert.deepEqual([result.status, result.stdout], [1, ""]);
-    assert.match(result.stderr, /cannot sign in with the Anthropic profile "(work|default)".*run `claude auth login`\n/);
-    assert.deepEqual(f.calls(), []);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.stderr.match(/^hint: .*/gm)?.length, 1, result.stderr);
+    assert.match(result.stderr, /hint: .*Anthropic profile "(work|default)" is hidden.*run `claude auth login`\n/);
+    const [{ token, read }] = f.calls();
+    assert.deepEqual([token, read], [null, [""]]);
     assertNoTokens(f, result);
   });
 }
@@ -863,7 +876,7 @@ test("a writing Claude seat refuses a workspace that overlaps CLAUDE_CONFIG_DIR"
   assert.deepEqual(f.calls(), []);
 });
 
-for (const provider of ["BEDROCK", "VERTEX"]) {
+for (const provider of ["BEDROCK", "VERTEX", "ANTHROPIC_GOOGLE_CLOUD"]) {
   test(`a writing Claude seat on ${provider} leaves the claude.ai login alone`, walled, (t) => {
     const f = claudeFixture(t, [{ stdout: claudeSuccess }], { credentials: login("old", -hour) });
     f.options.env[`CLAUDE_CODE_USE_${provider}`] = "1";

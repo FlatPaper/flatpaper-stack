@@ -98,7 +98,7 @@
     },
     "skills/flatpaper-mode/references/spawning.md": {
       "why": "Antigravity's spawn call, agent types, and how each value in the shared role table runs here.",
-      "source": "5cb7fe1243fc28aff2c293aa46d23c42558cbd018a4eb0d3af544c5f6cdd18c5"
+      "source": "b93213def4aeb841f4c3459ab298d6c1e770aea40167c704634e1d87848752c3"
     },
     "skills/flatpaper-mode/references/transcripts.md": {
       "why": "The one place that says where Antigravity keeps transcripts.",
