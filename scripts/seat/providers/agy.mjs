@@ -1,6 +1,16 @@
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
-import { wallArgs, wallProblem } from "./agy-wall.mjs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { wallArgs, wallProblem } from "./wall.mjs";
+
+/** @returns {import("./wall.mjs").Tenant} */
+export function agyTenant() {
+  const gemini = join(homedir(), ".gemini");
+  return {
+    seat: "an Antigravity seat", cli: "Antigravity CLI (agy)", command: "agy",
+    overlays: [join(gemini, "antigravity-cli"), join(homedir(), ".cache")], guarded: [gemini],
+  };
+}
 
 // Never add a command allow rule: it also approves BypassSandbox commands.
 const PERMISSIONS = {
@@ -18,8 +28,9 @@ export const agy = {
   launch({ cwd, model, effort, mode, promptFile, combinedPromptFile }) {
     const room = { workspace: realpathSync(cwd), mode, promptFolder: realpathSync(dirname(promptFile)) };
     const env = { ...process.env, FLATPAPER_DELEGATION_GUARD: "off", FLATPAPER_PR_GATE: "off" };
-    const problem = wallProblem(env, room);
-    if (problem) throw new Error(`an Antigravity seat ${problem}`);
+    const tenant = agyTenant();
+    const problem = wallProblem(env, tenant, room);
+    if (problem) throw new Error(`${tenant.seat} ${problem}`);
     writeFileSync(combinedPromptFile, `${PREAMBLE[mode]}\n\n${readFileSync(combinedPromptFile, "utf8")}`);
 
     const args = ["agy", "--no-server", "--output-format", "json", "--effort", effort];
@@ -30,7 +41,7 @@ export const agy = {
     return {
       command: "bwrap",
       // Rebuilt for the retry: bubblewrap cannot start if a socket it must cover is gone.
-      get args() { return [...wallArgs(room), ...args]; },
+      get args() { return [...wallArgs(tenant, room), ...args]; },
       env, stdinFile: combinedPromptFile,
       parseStdout(stdout) {
         let envelope;

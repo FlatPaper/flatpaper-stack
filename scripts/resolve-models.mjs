@@ -3,7 +3,8 @@ import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
-import { wallProblem } from "./seat/providers/agy-wall.mjs";
+import { agyTenant } from "./seat/providers/agy.mjs";
+import { wallProblem } from "./seat/providers/wall.mjs";
 import { parseCatalog, parseRef } from "./stamp-models.mjs";
 
 export function parseLayer(text, source, path) {
@@ -158,7 +159,7 @@ export function loadModelTable({ cwd, home, pathEnv, outsideClaude }) {
       lineNo: catalogText.slice(0, catalogText.indexOf(JSON.stringify(name))).split("\n").length }])) };
   const layers = [bundled, ...overrides];
   const usesGemini = layers.some((layer) => [...layer.lines.values()].some(({ refs }) => refs.some((ref) => ref.provider === "gemini")));
-  if (usesGemini) installed.agyProblem = wallProblem({ PATH: pathEnv ?? process.env.PATH });
+  if (usesGemini) installed.agyProblem = wallProblem({ PATH: pathEnv ?? process.env.PATH }, agyTenant());
   return { table: resolve(catalog, layers, installed), problems: check(catalog, layers, installed) };
 }
 
