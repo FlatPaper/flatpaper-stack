@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseCatalog } from "../scripts/stamp-models.mjs";
 import { parseLayer, readInstalled, resolve, check, loadModelTable } from "../scripts/resolve-models.mjs";
@@ -114,6 +114,21 @@ test("Codex routing requires an executable file on PATH", (t) => {
   f.installCodex();
   assert.equal(f.cli(), "");
   assert.match(f.cli([]), /^how explorer: codex\/default:medium  \[repo\]$/m);
+});
+
+test("Gemini entries need agy to start inside bubblewrap", (t) => {
+  const f = fixture(t);
+  f.put(join(f.repo, ".agents/models.md"), "how explorer: gemini/pro:medium\n");
+  const bwrap = (body) => {
+    const path = join(dirname(f.codex), "bwrap");
+    f.put(path, `#!/bin/sh\n${body}\n`);
+    chmodSync(path, 0o755);
+  };
+  assert.match(f.cli(), /gemini\/pro needs the Antigravity CLI \(agy\) inside bubblewrap 0\.11 or later, on Linux only: bwrap is not on PATH/);
+  bwrap("echo 'bwrap: no user namespaces' >&2; exit 1");
+  assert.match(f.cli(), /gemini\/pro needs .*: bwrap: no user namespaces/);
+  bwrap("exit 0");
+  assert.match(f.cli([]), /^how explorer: gemini\/pro:medium  \[repo\]$/m);
 });
 
 test("named Codex models need cache membership and supported effort", () => {

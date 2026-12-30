@@ -54,6 +54,8 @@ Optional: run `/flatpaper-stack:setup-flatpaper-stack` once to pick a model for 
 
 To add Codex models, install the Codex CLI, put `codex` on `PATH`, and run `codex login`. Flatpaper-stack calls the CLI through `<plugin>/scripts/seat/seat-run.mjs`. See [Codex seats](skills/flatpaper-mode/references/spawning.md#codex-seats) for usage and sandbox settings.
 
+To add Gemini models on Linux, install the Antigravity CLI and bubblewrap 0.11 or later. Put `agy` and `bwrap` on `PATH`, and sign in with `agy login`. See [Antigravity seats](skills/flatpaper-mode/references/spawning.md#antigravity-seats).
+
 ## Install on Codex
 
 ```bash
@@ -85,7 +87,7 @@ Run `/flatpaper-stack:setup-flatpaper-stack --repo` to write only repo overrides
 
 Role choices use three layers, in order of increasing precedence: bundled `models.json`, user `~/.claude/flatpaper-stack/models.md`, and repository `.agents/models.md`. The repository root is the nearest ancestor of the current directory containing a `.git` file or directory. Missing files leave the lower layers in effect.
 
-For a repo override, add role lines to `.agents/models.md` with the same format as the user file, for example `how explorer: claude/sonnet:medium`. An empty value selects no entries. A repo can restrict providers with `providers: claude`. `parent` is always allowed. If any entry is unusable, the resolver skips the whole line and tries the next layer. Codex entries require the `codex` CLI on `PATH`. Named Codex models and efforts are checked against the local Codex cache when it is readable.
+For a repo override, add role lines to `.agents/models.md` with the same format as the user file, for example `how explorer: claude/sonnet:medium`. An empty value selects no entries. A repo can restrict providers with `providers: claude`. `parent` is always allowed. If any entry is unusable, the resolver skips the whole line and tries the next layer. Codex entries require the `codex` CLI on `PATH`. Gemini entries require `agy` to start inside bubblewrap. Named Codex models and efforts are checked against the local Codex cache when it is readable.
 
 On startup, resume, clear, and compaction, `hooks/session-start.sh` adds the resolved model table to the session context. Codex also runs the hook on fork. In a Codex session, bundled `claude/*` entries resolve to `parent` at the same effort, even when `claude` is installed. To use Claude seats from Codex, add a user or repo override with `claude/*` and put `claude` on `PATH`. `session hook: off` turns the table off with the rest of the hook's output. Run `node scripts/resolve-models.mjs` to see the effective table and skipped lines. For a Codex session, add `--codex-parent`. Run `node scripts/resolve-models.mjs --check` to validate configuration. The check reports provider restrictions only for repository lines. User lines blocked by repository providers still appear as skipped in the effective table. The check exits 0 in both cases. Valid configuration prints nothing. Problems print one JSON object with a `systemMessage` warning. The Claude Code `SessionStart` hook runs this check on startup, resume, and clear, even with `session hook: off`. Its JSON warning does not enter the model context.
 

@@ -28,8 +28,9 @@ This table replaces each skill's provider dispatch instructions, including those
 | `codex/<model>` | Use `spawn_agent`. Set `model` to the configured model and `reasoning_effort` to the role's effort if the tool exposes those fields. Check each field separately. If a field is missing, say which setting you could not pass. For `codex/default` or `codex/matched`, leave `model` unset to inherit the session's Codex model. |
 | `parent` | Use `spawn_agent` with `model` unset so the delegate inherits the session's Codex model. Apply the role's `reasoning_effort` if the tool exposes it. |
 | `claude/<alias>` | Use the bundled [Claude seat](spawning.md#claude-seats-outside-claude-code). |
+| `gemini/<model>` | Use the bundled [Antigravity seat](spawning.md#antigravity-seats). |
 
-For roles that require read-only access, such as Explore and `how explorer`, follow [Run a seat](spawning.md#run-a-seat) with `read-only`. `spawn_agent` has no read-only option. Use the `codex` provider for `codex/*` and `parent`. For `parent` and `codex/matched`, pass the session model when known and `default` otherwise. For `codex/default`, pass `default`.
+For roles that require read-only access, such as Explore and `how explorer`, follow [Run a seat](spawning.md#run-a-seat) with `read-only`. `spawn_agent` has no read-only option. Use the `codex` provider for `codex/*` and `parent`, and the `agy` provider for `gemini/*`. For `parent` and `codex/matched`, pass the session model when known and `default` otherwise. For `codex/default`, pass `default`.
 
 Apply the [cross-family reviewer rule](spawning.md#cross-family-reviewer) with `parent` counted as Codex. Choose a configured, available Claude reviewer for Codex-authored work when the rule selects that reviewer. Keep the PR reviewer roles' separate model selection rules.
 

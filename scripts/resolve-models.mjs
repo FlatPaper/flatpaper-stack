@@ -3,6 +3,7 @@ import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
+import { wallProblem } from "./seat/providers/agy-wall.mjs";
 import { parseCatalog, parseRef } from "./stamp-models.mjs";
 
 export function parseLayer(text, source, path) {
@@ -82,6 +83,7 @@ function entryProblems(ref, installed, providers) {
   const problems = [];
   if (ref.provider !== "parent" && providers && !providers.has(ref.provider)) problems.push(`provider ${ref.provider} is blocked by repo providers:`);
   if (ref.provider === "claude" && installed.claudeAvailable === false) problems.push(`claude/${ref.model} needs the Claude CLI on PATH`);
+  if (ref.provider === "gemini" && installed.agyProblem) problems.push(`gemini/${ref.model} ${installed.agyProblem}`);
   if (ref.provider !== "codex") return problems;
   if (!installed.codexAvailable) problems.push(`codex/${ref.model} needs the Codex CLI on PATH`);
   if (installed.codexModels && !["matched", "default"].includes(ref.model)) {
@@ -152,6 +154,8 @@ export function loadModelTable({ cwd, home, pathEnv, codexParent }) {
   const layers = [bundled, readLayer(join(home, ".claude/flatpaper-stack/models.md"), "user")];
   if (root) layers.push(readLayer(join(root, ".agents/models.md"), "repo"));
   const installed = readInstalled(home, pathEnv, codexParent);
+  const usesGemini = layers.some((layer) => [...layer.lines.values()].some(({ refs }) => refs.some((ref) => ref.provider === "gemini")));
+  if (usesGemini) installed.agyProblem = wallProblem({ PATH: pathEnv ?? process.env.PATH });
   return { table: resolve(catalog, layers, installed), problems: check(catalog, layers, installed) };
 }
 

@@ -268,6 +268,16 @@ test("Agent checks only active flatpaper-mode sessions", (t) => {
   assert.equal(session(t, { active: false }).run("Agent", { ...agent, prompt: "Fix the bug." }), "");
 });
 
+test("Agent points a Gemini role at an Antigravity seat when bubblewrap can start agy", (t) => {
+  const env = {};
+  const s = session(t, { env });
+  env.PATH = join(s.home, "bin");
+  mkdirSync(env.PATH);
+  writeFileSync(join(env.PATH, "bwrap"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  modelFile(join(s.home, ".claude/flatpaper-stack"), "bug-fix: gemini/pro:high\n");
+  assert.match(denied(s.run("Agent", agent), "agent"), /bug-fix runs as an Antigravity seat per references\/spawning\.md/);
+});
+
 test("Agent checks routing and override effort for a Codex role when the CLI is on PATH", (t) => {
   const env = {};
   const s = session(t, { env });

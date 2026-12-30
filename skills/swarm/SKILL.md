@@ -24,7 +24,7 @@ Open a task list (`TaskCreate`) with one entry per phase before launching anythi
 
 ## Phase B: Fan out
 
-Spawn all N workers in one message. A Claude worker is an Agent subagent with `subagent_type: general-purpose` and the step 3 model. Run a Codex worker with `<plugin>/scripts/seat/seat-run.mjs` per spawning.md. A Claude worker that edits files also gets `isolation: "worktree"`, and a Codex worker that edits files gets a worktree of its own as `<cwd>`, so each writes in its own checkout.
+Spawn all N workers in one message. A Claude worker is an Agent subagent with `subagent_type: general-purpose` and the step 3 model. Run a Codex worker with `<plugin>/scripts/seat/seat-run.mjs` per spawning.md. A Claude worker that edits files also gets `isolation: "worktree"`, and a Codex worker that edits files gets a worktree of its own as `<cwd>`, so each writes in its own checkout. A Gemini worker runs as an Antigravity seat on the same runner, with its own worktree when it edits files.
 
 When a worker must start from a branch other than the current one, its brief names the branch and tells it to run `git switch --detach <branch>` first.
 

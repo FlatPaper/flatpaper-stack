@@ -166,8 +166,10 @@ function agentDenyReason({ prompt, model, effort }, table, isCodex) {
   if (agentRefs.length === 0) {
     const own = isCodex ? "Codex" : "Claude";
     const other = isCodex ? "Claude" : "Codex";
-    const route = refs.some((ref) => ref.provider === other.toLowerCase())
-      ? `runs as a ${other} seat per references/spawning.md`
+    const seat = refs.some((ref) => ref.provider === other.toLowerCase()) ? `a ${other}`
+      : refs.some((ref) => ref.provider === "gemini") && "an Antigravity";
+    const route = seat
+      ? `runs as ${seat} seat per references/spawning.md`
       : `has no ${own} or parent model in the resolved table`;
     return `Role ${key} ${route}. Add Model override: <reason> when the user named the model, the task needs Claude-only tools or references/spawning.md sends the spawn to a fallback`;
   }

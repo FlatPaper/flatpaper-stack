@@ -16,7 +16,7 @@ When you change `disable-model-invocation` in a skill's frontmatter, run `node s
 
 Bundled role defaults live in `models.json`. `node scripts/resolve-models.mjs` prints the effective table after user and repository overrides. On startup, resume, clear, and compaction, `hooks/session-start.sh` adds this table to the session context, unless `models.md` sets `session hook: off`.
 
-The bundled runner lives at `scripts/seat/seat-run.mjs`. `scripts/seat/providers/index.mjs` registers `codex.mjs` and `claude.mjs`. Each provider calls its CLI on `PATH`. Keep agent prompts in `skills/flatpaper-mode/codex-agents/` and seat policy in `skills/flatpaper-mode/references/spawning.md`. The optional setup preset lives at `skills/setup-flatpaper-stack/codex-models.md`.
+The bundled runner lives at `scripts/seat/seat-run.mjs`. `scripts/seat/providers/index.mjs` registers `codex.mjs`, `claude.mjs`, and `agy.mjs`. Each provider calls its CLI on `PATH`. `agy-wall.mjs` builds the bubblewrap arguments that contain `agy`. Keep agent prompts in `skills/flatpaper-mode/codex-agents/` and seat policy in `skills/flatpaper-mode/references/spawning.md`. The optional setup preset lives at `skills/setup-flatpaper-stack/codex-models.md`.
 
 In skill prose, name only the role as "the `<role>` role". To change a bundled default, edit `models.json`, then run `node scripts/stamp-models.mjs` to update the models.md template in `setup-flatpaper-stack`.
 
