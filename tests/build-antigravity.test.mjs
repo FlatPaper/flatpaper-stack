@@ -213,7 +213,7 @@ test("a built seat takes the plugin's own agent file as --agent", () => {
   chmodSync(join(bin, "claude"), 0o755);
   const brief = join(bin, "brief.md");
   writeFileSync(brief, "Review it.\n");
-  const out = execFileSync("node", [join(built, "scripts/seat/seat-run.mjs"), "claude", bin, "haiku", "low", brief, "read-only", "--agent", join(built, "agents/comment-sicko.md")], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: "utf8", stdio: "pipe" });
+  const out = execFileSync("node", [join(built, "scripts/seat/seat-run.mjs"), "claude", bin, "sonnet", "low", brief, "--agent", join(built, "agents/comment-sicko.md")], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: "utf8", stdio: "pipe" });
   assert.equal(out, "ok");
   assert.match(readFileSync(join(bin, "brief.comment-sicko.prompt.md"), "utf8"), /hate comments[\s\S]*\n---\nReview it\./i);
 });

@@ -111,7 +111,7 @@ The brief's first line is `Read <path>/worker.md before anything else.`, as for 
 - **Read-only.** A Codex read-only seat is sandboxed. A Claude read-only seat is held by Claude's own permission rules (`--permission-mode plan`), not by a filesystem sandbox.
 - **Tests.** A read-only seat may be unable to run tests that write files. For that, use a write seat in a throwaway detached worktree.
 - **Haiku.** A read-only Claude seat on `haiku` runs on Sonnet, because `--permission-mode plan` swaps the model. Do not offer `haiku` for a read-only role.
-- **Network.** A Codex seat has no network by default, so do not give one a task that needs `gh`.
+- **Network.** A Codex seat has no network by default, so do not give one a task that needs `gh`. A Claude seat that may write can be blocked too.
 - **Limits.** A seat cannot use `invoke_subagent` or `send_message`. A role that needs them, or the `browser` subagent, runs as a subagent on the default in the table.
 - **Claude writers on Linux.** A Claude seat that may write needs `bwrap` and `socat` on `PATH`, and it exits 1 without them. Read-only Claude seats do not need them.
 
